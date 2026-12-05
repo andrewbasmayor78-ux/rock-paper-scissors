@@ -1,0 +1,3950 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Rock Paper Scissors — Material Arcade</title>
+  <meta name="description" content="Play a tactile, modern arcade Rock Paper Scissors duel against an adaptive AI across Easy, Medium, and Hard difficulty levels." />
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%231a1d22'/%3E%3Cpolygon points='12,48 22,18 38,24 32,50' fill='%23545b66' stroke='%23f59e0b' stroke-width='2'/%3E%3Cpolygon points='28,14 48,14 54,20 54,48 28,48' fill='%23f5eee0' stroke='%23215596' stroke-width='2'/%3E%3Cline x1='16' y1='46' x2='50' y2='18' stroke='%23e13d52' stroke-width='4' stroke-linecap='round'/%3E%3C/svg%3E" />
+  <style>
+    /* ==========================================================================
+       1. DESIGN TOKENS & RESET
+       ========================================================================== */
+    :root {
+      /* Stage & Surfaces */
+      --bg-stage: #171a1f;
+      --bg-stage-mid: #21252c;
+      --bg-stage-glow: #2b303a;
+      --surface-panel: #22262e;
+      --surface-panel-deep: #15181d;
+      --surface-panel-edge: #383e4a;
+      --border-subtle: rgba(246, 239, 226, 0.11);
+      --border-strong: rgba(246, 239, 226, 0.22);
+
+      /* Text */
+      --text-light: #f6efe2;
+      --text-muted: #b7bec9;
+      --text-dim: #8b94a3;
+      --text-ink: #191c22;
+
+      /* Material: ROCK (Basalt Stone & Charcoal Gray) */
+      --rock-top: #464c56;
+      --rock-mid: #32363f;
+      --rock-deep: #22252c;
+      --rock-plinth: #111317;
+      --rock-rim: #77808f;
+      --rock-accent: #f39c38;
+      --rock-accent-soft: rgba(243, 156, 56, 0.2);
+
+      /* Material: PAPER (Folded Origami & Warm Cream) */
+      --paper-top: #fbf7ef;
+      --paper-mid: #f3ead9;
+      --paper-deep: #e6dac2;
+      --paper-fold: #dfd1b7;
+      --paper-crease: #c4b497;
+      --paper-plinth: #b9a788;
+      --paper-accent: #1f5ba6;
+      --paper-accent-soft: rgba(31, 91, 166, 0.14);
+
+      /* Material: SCISSORS (Brushed Chrome & Sharp Razor Accents) */
+      --metal-bright: #f4f7fb;
+      --metal-mid: #cfd9e3;
+      --metal-deep: #9eb0c2;
+      --metal-plinth: #4b5868;
+      --metal-ink: #11161f;
+      --metal-accent: #d9364c;
+      --metal-accent-bright: #ff546b;
+      --metal-accent-soft: rgba(217, 54, 76, 0.18);
+
+      /* Outcomes & Difficulty */
+      --win: #27d39b;
+      --win-deep: #0e6f50;
+      --win-bg: rgba(39, 211, 155, 0.14);
+      --lose: #ff5b6c;
+      --lose-deep: #8c1e2a;
+      --lose-bg: rgba(255, 91, 108, 0.14);
+      --tie: #f5c04a;
+      --tie-deep: #855e0d;
+      --tie-bg: rgba(245, 192, 74, 0.15);
+
+      --diff-easy: #2cd49d;
+      --diff-medium: #f5b43b;
+      --diff-hard: #ff5b6c;
+
+      /* Accessible High-Contrast Focus Ring */
+      --focus-ring: #f7ca44;
+
+      /* Typography (Zero external font dependencies — crisp offline & online) */
+      --font-display: 'Avenir Next', 'URW Gothic', 'Century Gothic', 'Trebuchet MS', 'Segoe UI', 'Nimbus Sans', system-ui, -apple-system, sans-serif;
+      --font-body: 'Avenir Next', 'Segoe UI', 'Nimbus Sans', 'Liberation Sans', system-ui, -apple-system, sans-serif;
+      --font-mono: 'SF Mono', 'Cascadia Mono', 'DejaVu Sans Mono', 'Liberation Mono', ui-monospace, monospace;
+
+      /* Geometry & Elevation */
+      --radius-sm: 8px;
+      --radius-md: 14px;
+      --radius-lg: 20px;
+      --shadow-card: 0 14px 32px rgba(0, 0, 0, 0.36);
+
+      /* Inline Procedural SVG Grain Data URIs */
+      --tex-stone: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.82' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.22'/%3E%3C/svg%3E");
+      --tex-paper: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='p'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.65' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23p)' opacity='0.09'/%3E%3C/svg%3E");
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+    }
+
+    html {
+      height: 100%;
+      -webkit-text-size-adjust: 100%;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100%;
+      font-family: var(--font-body);
+      color: var(--text-light);
+      background-color: var(--bg-stage);
+      background-image:
+        radial-gradient(ellipse 80% 55% at 50% 0%, rgba(72, 82, 98, 0.34), transparent 70%),
+        radial-gradient(ellipse 65% 45% at 15% 100%, rgba(243, 156, 56, 0.08), transparent 60%),
+        radial-gradient(ellipse 60% 45% at 88% 95%, rgba(217, 54, 76, 0.08), transparent 60%),
+        linear-gradient(rgba(246, 239, 226, 0.025) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(246, 239, 226, 0.025) 1px, transparent 1px);
+      background-size: 100% 100%, 100% 100%, 100% 100%, 36px 36px, 36px 36px;
+      background-attachment: fixed;
+      line-height: 1.45;
+      overflow-x: hidden;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    /* Subtle tactile noise over entire tabletop */
+    body::before {
+      content: "";
+      position: fixed;
+      inset: 0;
+      background-image: var(--tex-stone);
+      opacity: 0.24;
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    /* Accessible Focus States — vivid on dark, cream, and metallic surfaces */
+    :focus {
+      outline: none;
+    }
+    :focus-visible {
+      outline: 3px solid var(--focus-ring) !important;
+      outline-offset: 3px !important;
+      box-shadow: 0 0 0 6px rgba(17, 19, 23, 0.78) !important;
+      z-index: 10;
+    }
+
+    button {
+      font: inherit;
+      color: inherit;
+      cursor: pointer;
+      border: none;
+      background: none;
+      padding: 0;
+      touch-action: manipulation;
+    }
+
+    button:disabled {
+      cursor: default;
+    }
+
+    [hidden] {
+      display: none !important;
+    }
+
+    .sr-only {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      padding: 0;
+      margin: -1px;
+      overflow: hidden;
+      clip: rect(0, 0, 0, 0);
+      white-space: nowrap;
+      border: 0;
+    }
+
+    .skip-link {
+      position: fixed;
+      top: -100px;
+      left: 16px;
+      z-index: 999;
+      background: var(--focus-ring);
+      color: var(--text-ink);
+      font-weight: 800;
+      padding: 10px 16px;
+      border-radius: 8px;
+      text-decoration: none;
+      transition: top 0.15s ease;
+    }
+    .skip-link:focus {
+      top: 12px;
+    }
+
+    /* App Wrapper */
+    .app-shell {
+      position: relative;
+      z-index: 1;
+      min-height: 100dvh;
+      width: 100%;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
+
+    .screen {
+      width: 100%;
+      max-width: 1020px;
+      padding: 18px 22px 24px;
+      display: flex;
+      flex-direction: column;
+      flex: 1;
+    }
+
+    .screen[hidden] {
+      display: none !important;
+    }
+
+    .screen.entering {
+      animation: screenFadeIn 0.34s cubic-bezier(0.22, 1, 0.36, 1) both;
+    }
+
+    @keyframes screenFadeIn {
+      from { opacity: 0; transform: translateY(10px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+
+    /* ==========================================================================
+       2. START SCREEN
+       ========================================================================== */
+    .start-screen {
+      justify-content: space-between;
+      gap: 20px;
+      padding-top: 20px;
+      padding-bottom: 28px;
+    }
+
+    .start-topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .edition-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 12px;
+      border-radius: 999px;
+      background: rgba(34, 38, 46, 0.88);
+      border: 1px solid var(--border-subtle);
+      font-family: var(--font-mono);
+      font-size: 0.72rem;
+      font-weight: 700;
+      letter-spacing: 0.11em;
+      text-transform: uppercase;
+      color: var(--text-muted);
+    }
+
+    .tri-dots {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+    }
+    .tri-dots span {
+      width: 8px;
+      height: 8px;
+      display: block;
+    }
+    .tri-dots .dot-rock {
+      background: var(--rock-accent);
+      clip-path: polygon(25% 5%, 80% 0%, 100% 55%, 70% 100%, 15% 90%, 0% 40%);
+    }
+    .tri-dots .dot-paper {
+      background: var(--paper-top);
+      clip-path: polygon(0 0, 65% 0, 100% 35%, 100% 100%, 0 100%);
+    }
+    .tri-dots .dot-scissors {
+      background: var(--metal-accent-bright);
+      clip-path: polygon(50% 0%, 100% 50%, 50% 100%, 0% 50%);
+    }
+
+    .start-main {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      text-align: center;
+      margin: auto 0;
+      gap: 22px;
+      padding: 8px 0;
+    }
+
+    /* Fanned Material Showcase Emblems */
+    .hero-emblems {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0;
+      margin-bottom: 2px;
+      perspective: 700px;
+    }
+
+    .hero-token {
+      width: 86px;
+      height: 92px;
+      display: grid;
+      place-items: center;
+      position: relative;
+      transition: transform 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+      user-select: none;
+    }
+
+    .hero-token svg {
+      width: 54px;
+      height: 54px;
+      filter: drop-shadow(0 4px 6px rgba(0, 0, 0, 0.25));
+    }
+
+    .hero-token--rock {
+      background: linear-gradient(155deg, var(--rock-top), var(--rock-mid) 55%, var(--rock-deep));
+      border: 2px solid var(--rock-rim);
+      box-shadow: 0 7px 0 var(--rock-plinth), 0 14px 26px rgba(0, 0, 0, 0.5);
+      border-radius: 14px 10px 16px 8px;
+      transform: rotate(-11deg) translateX(12px) translateY(8px);
+      animation: floatRock 4.6s ease-in-out infinite;
+      z-index: 1;
+      overflow: hidden;
+    }
+    .hero-token--rock::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background-image: var(--tex-stone);
+      opacity: 0.7;
+      pointer-events: none;
+    }
+
+    .hero-token--paper {
+      background: linear-gradient(160deg, var(--paper-top), var(--paper-mid) 65%, var(--paper-deep));
+      border: 1.5px solid #fffdf8;
+      border-radius: 6px 0 6px 6px;
+      clip-path: polygon(0 0, calc(100% - 18px) 0, 100% 18px, 100% 100%, 0 100%);
+      box-shadow: inset 0 -6px 0 var(--paper-plinth);
+      filter: drop-shadow(0 10px 18px rgba(0, 0, 0, 0.42));
+      transform: translateY(-4px) scale(1.06);
+      animation: floatPaper 4.2s ease-in-out infinite 0.3s;
+      z-index: 3;
+    }
+    .hero-token--paper::after {
+      content: "";
+      position: absolute;
+      top: 0;
+      right: 0;
+      width: 18px;
+      height: 18px;
+      background: linear-gradient(225deg, transparent 49%, var(--paper-crease) 50%, var(--paper-fold) 100%);
+      box-shadow: -2px 2px 3px rgba(0, 0, 0, 0.14);
+    }
+
+    .hero-token--scissors {
+      background: linear-gradient(135deg, var(--metal-bright) 0%, var(--metal-mid) 44%, #ebf0f6 55%, var(--metal-deep) 100%);
+      border: 1.5px solid rgba(255, 255, 255, 0.85);
+      clip-path: polygon(14px 0, 100% 0, 100% calc(100% - 14px), calc(100% - 14px) 100%, 0 100%, 0 14px);
+      box-shadow: inset 0 -6px 0 var(--metal-plinth);
+      filter: drop-shadow(0 10px 18px rgba(0, 0, 0, 0.46));
+      transform: rotate(11deg) translateX(-12px) translateY(8px);
+      animation: floatScissors 4.8s ease-in-out infinite 0.6s;
+      z-index: 2;
+    }
+
+    @keyframes floatRock {
+      0%, 100% { transform: rotate(-11deg) translateX(12px) translateY(8px); }
+      50%      { transform: rotate(-9deg) translateX(12px) translateY(2px); }
+    }
+    @keyframes floatPaper {
+      0%, 100% { transform: translateY(-4px) scale(1.06); }
+      50%      { transform: translateY(-10px) scale(1.06); }
+    }
+    @keyframes floatScissors {
+      0%, 100% { transform: rotate(11deg) translateX(-12px) translateY(8px); }
+      50%      { transform: rotate(9deg) translateX(-12px) translateY(2px); }
+    }
+
+    /* Multi-Material Arcade Wordmark */
+    .hero-title {
+      margin: 0;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: center;
+      gap: 10px 12px;
+      font-family: var(--font-display);
+      font-size: clamp(2.1rem, 6vw, 3.65rem);
+      font-weight: 900;
+      letter-spacing: 0.03em;
+      line-height: 1;
+      text-transform: uppercase;
+      filter: drop-shadow(0 12px 22px rgba(0, 0, 0, 0.42));
+    }
+
+    .word-rock {
+      position: relative;
+      display: inline-block;
+      padding: 10px 18px 13px;
+      color: #f6f0e6;
+      background: linear-gradient(170deg, #4b525e 0%, #2e323a 62%, #22252b 100%);
+      border: 2px solid #757e8e;
+      border-bottom-color: #121418;
+      border-radius: 9px 6px 10px 5px;
+      box-shadow: inset 0 -4px 0 #101216, inset 0 2px 0 rgba(255, 255, 255, 0.16);
+      text-shadow: 0 2px 0 #111317;
+      transform: rotate(-1.6deg);
+    }
+    .word-rock::after {
+      content: "";
+      position: absolute;
+      left: 12px;
+      right: 12px;
+      bottom: 8px;
+      height: 3px;
+      border-radius: 2px;
+      background: var(--rock-accent);
+      opacity: 0.92;
+    }
+
+    .word-paper {
+      position: relative;
+      display: inline-block;
+      padding: 10px 22px 13px 18px;
+      color: var(--text-ink);
+      background: linear-gradient(160deg, var(--paper-top), var(--paper-mid) 70%, var(--paper-deep));
+      clip-path: polygon(0 0, calc(100% - 14px) 0, 100% 14px, 100% 100%, 0 100%);
+      box-shadow: inset 0 -5px 0 var(--paper-plinth), inset 0 1.5px 0 #ffffff;
+      transform: rotate(1.1deg);
+    }
+    .word-paper::before {
+      content: "";
+      position: absolute;
+      top: 0;
+      right: 0;
+      width: 14px;
+      height: 14px;
+      background: linear-gradient(225deg, transparent 49%, var(--paper-crease) 50%, var(--paper-fold) 100%);
+    }
+    .word-paper::after {
+      content: "";
+      position: absolute;
+      left: 14px;
+      right: 18px;
+      bottom: 8px;
+      height: 3px;
+      background: var(--paper-accent);
+      opacity: 0.85;
+    }
+
+    .word-scissors {
+      position: relative;
+      display: inline-block;
+      padding: 10px 22px 13px;
+      color: var(--metal-ink);
+      background: linear-gradient(125deg, #f7faff 0%, #c8d4e0 38%, #eef4fa 52%, #9eb0c2 100%);
+      clip-path: polygon(12px 0, 100% 0, calc(100% - 12px) 100%, 0 100%);
+      box-shadow: inset 0 -5px 0 var(--metal-plinth), inset 0 1.5px 0 rgba(255, 255, 255, 0.9);
+      text-shadow: 0 1px 0 rgba(255, 255, 255, 0.75);
+      transform: rotate(-0.8deg);
+    }
+    .word-scissors::after {
+      content: "";
+      position: absolute;
+      left: 18px;
+      right: 18px;
+      bottom: 8px;
+      height: 3px;
+      background: var(--metal-accent);
+    }
+
+    .hero-subtitle {
+      margin: -4px 0 0;
+      max-width: 530px;
+      font-size: clamp(0.98rem, 2.2vw, 1.1rem);
+      color: var(--text-muted);
+      font-weight: 500;
+    }
+
+    /* Compact Rules Ribbon */
+    .rules-strip {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: center;
+      gap: 8px 18px;
+      padding: 9px 18px;
+      border-radius: 999px;
+      background: rgba(21, 24, 29, 0.72);
+      border: 1px solid var(--border-subtle);
+      font-size: 0.82rem;
+      color: var(--text-muted);
+    }
+    .rules-strip-item {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      white-space: nowrap;
+    }
+    .rules-strip strong {
+      color: var(--text-light);
+      font-weight: 700;
+    }
+    .rules-verb {
+      font-family: var(--font-mono);
+      font-size: 0.72rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      padding: 1px 6px;
+      border-radius: 4px;
+    }
+    .rules-verb--rock { background: var(--rock-accent-soft); color: #ffc174; }
+    .rules-verb--scissors { background: var(--metal-accent-soft); color: #ff8b9a; }
+    .rules-verb--paper { background: rgba(98, 158, 232, 0.2); color: #9fc7fa; }
+
+    /* Start Screen Difficulty Selection Grid */
+    .difficulty-block {
+      width: 100%;
+      max-width: 760px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .section-eyebrow {
+      font-family: var(--font-mono);
+      font-size: 0.73rem;
+      font-weight: 700;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      color: var(--text-dim);
+      margin: 0;
+    }
+
+    .diff-cards {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 14px;
+    }
+
+    .diff-card {
+      position: relative;
+      text-align: left;
+      padding: 16px 16px 15px;
+      border-radius: var(--radius-md);
+      background: linear-gradient(180deg, rgba(40, 45, 54, 0.92), rgba(28, 32, 39, 0.96));
+      border: 2px solid var(--border-subtle);
+      box-shadow: 0 5px 0 #111317, 0 8px 20px rgba(0, 0, 0, 0.28);
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      transition: transform 0.16s ease, border-color 0.16s ease, box-shadow 0.16s ease, background 0.16s ease;
+    }
+
+    .diff-card:hover {
+      transform: translateY(-3px);
+      border-color: rgba(246, 239, 226, 0.34);
+      box-shadow: 0 8px 0 #111317, 0 12px 24px rgba(0, 0, 0, 0.36);
+    }
+
+    .diff-card:active {
+      transform: translateY(2px);
+      box-shadow: 0 3px 0 #111317;
+    }
+
+    .diff-card[aria-checked="true"] {
+      background: linear-gradient(180deg, rgba(50, 56, 68, 0.98), rgba(31, 35, 43, 0.99));
+      transform: translateY(-2px);
+    }
+    .diff-card[data-diff="easy"][aria-checked="true"] {
+      border-color: var(--diff-easy);
+      box-shadow: 0 5px 0 #0c4b36, 0 0 24px rgba(44, 212, 157, 0.2);
+    }
+    .diff-card[data-diff="medium"][aria-checked="true"] {
+      border-color: var(--diff-medium);
+      box-shadow: 0 5px 0 #5b4009, 0 0 24px rgba(245, 180, 59, 0.2);
+    }
+    .diff-card[data-diff="hard"][aria-checked="true"] {
+      border-color: var(--diff-hard);
+      box-shadow: 0 5px 0 #661721, 0 0 24px rgba(255, 91, 108, 0.22);
+    }
+
+    .diff-card-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .diff-name {
+      font-family: var(--font-display);
+      font-size: 1.08rem;
+      font-weight: 800;
+      letter-spacing: 0.02em;
+      color: var(--text-light);
+    }
+
+    .diff-bars {
+      display: inline-flex;
+      align-items: flex-end;
+      gap: 3px;
+      height: 14px;
+    }
+    .diff-bars i {
+      width: 4px;
+      border-radius: 2px;
+      background: rgba(246, 239, 226, 0.16);
+      display: block;
+    }
+    .diff-bars i:nth-child(1) { height: 6px; }
+    .diff-bars i:nth-child(2) { height: 10px; }
+    .diff-bars i:nth-child(3) { height: 14px; }
+
+    .diff-card[data-diff="easy"] .diff-bars i.on { background: var(--diff-easy); }
+    .diff-card[data-diff="medium"] .diff-bars i.on { background: var(--diff-medium); }
+    .diff-card[data-diff="hard"] .diff-bars i.on { background: var(--diff-hard); }
+
+    .diff-persona {
+      font-family: var(--font-mono);
+      font-size: 0.7rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.1em;
+    }
+    .diff-card[data-diff="easy"] .diff-persona { color: var(--diff-easy); }
+    .diff-card[data-diff="medium"] .diff-persona { color: var(--diff-medium); }
+    .diff-card[data-diff="hard"] .diff-persona { color: var(--diff-hard); }
+
+    .diff-desc {
+      margin: 2px 0 0;
+      font-size: 0.84rem;
+      color: var(--text-muted);
+      line-height: 1.38;
+    }
+
+    .diff-check {
+      position: absolute;
+      top: -9px;
+      right: 12px;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-family: var(--font-mono);
+      font-size: 0.64rem;
+      font-weight: 800;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--text-ink);
+      opacity: 0;
+      transform: scale(0.85);
+      transition: opacity 0.16s ease, transform 0.16s ease;
+      pointer-events: none;
+    }
+    .diff-card[data-diff="easy"] .diff-check { background: var(--diff-easy); }
+    .diff-card[data-diff="medium"] .diff-check { background: var(--diff-medium); }
+    .diff-card[data-diff="hard"] .diff-check { background: var(--diff-hard); color: #fff; }
+    .diff-card[aria-checked="true"] .diff-check {
+      opacity: 1;
+      transform: scale(1);
+    }
+
+    /* Primary Arcade CTA */
+    .start-cta-wrap {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 10px;
+      margin-top: 4px;
+    }
+
+    .btn-arcade-primary {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      min-width: 240px;
+      padding: 16px 34px;
+      border-radius: 14px;
+      font-family: var(--font-display);
+      font-size: 1.15rem;
+      font-weight: 900;
+      letter-spacing: 0.07em;
+      text-transform: uppercase;
+      color: var(--text-ink);
+      background: linear-gradient(180deg, #fffaf0 0%, #f4ead6 65%, #e7d8bc 100%);
+      border: 2px solid #ffffff;
+      box-shadow: 0 6px 0 #a89677, 0 14px 32px rgba(0, 0, 0, 0.45);
+      transition: transform 0.14s ease, box-shadow 0.14s ease, filter 0.14s ease;
+    }
+
+    .btn-arcade-primary:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 8px 0 #a89677, 0 18px 36px rgba(0, 0, 0, 0.52);
+      filter: brightness(1.03);
+    }
+
+    .btn-arcade-primary:active {
+      transform: translateY(4px);
+      box-shadow: 0 2px 0 #a89677, 0 4px 12px rgba(0, 0, 0, 0.4);
+    }
+
+    .btn-arcade-primary .arrow {
+      display: inline-block;
+      transition: transform 0.18s ease;
+    }
+    .btn-arcade-primary:hover .arrow {
+      transform: translateX(4px);
+    }
+
+    .start-footer-hint {
+      font-family: var(--font-mono);
+      font-size: 0.74rem;
+      color: var(--text-dim);
+      text-align: center;
+    }
+
+    .kbd {
+      display: inline-block;
+      padding: 1px 6px;
+      margin: 0 1px;
+      border-radius: 5px;
+      background: rgba(246, 239, 226, 0.08);
+      border: 1px solid rgba(246, 239, 226, 0.22);
+      border-bottom-width: 2px;
+      font-family: var(--font-mono);
+      font-size: 0.7rem;
+      font-weight: 700;
+      color: var(--text-light);
+    }
+
+    /* Utility Header Icon/Text Buttons */
+    .util-group {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .btn-util {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      min-height: 40px;
+      min-width: 40px;
+      padding: 0 12px;
+      border-radius: 10px;
+      background: rgba(34, 38, 46, 0.9);
+      border: 1px solid var(--border-subtle);
+      box-shadow: 0 2px 0 #101216;
+      color: var(--text-muted);
+      font-size: 0.82rem;
+      font-weight: 700;
+      transition: transform 0.12s ease, background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+    }
+
+    .btn-util:hover {
+      background: rgba(50, 56, 68, 0.95);
+      border-color: var(--border-strong);
+      color: var(--text-light);
+      transform: translateY(-1px);
+    }
+
+    .btn-util:active {
+      transform: translateY(1px);
+      box-shadow: 0 1px 0 #101216;
+    }
+
+    .btn-util svg {
+      width: 17px;
+      height: 17px;
+      flex-shrink: 0;
+    }
+
+    .btn-util--danger:hover {
+      border-color: rgba(255, 91, 108, 0.55);
+      color: #ff95a0;
+    }
+
+    .btn-util[aria-pressed="false"] .sound-label-on,
+    .btn-util[aria-pressed="false"] .icon-sound-on { display: none; }
+    .btn-util[aria-pressed="true"] .sound-label-off,
+    .btn-util[aria-pressed="true"] .icon-sound-off { display: none; }
+
+    /* ==========================================================================
+       3. ACTIVE GAME SCREEN
+       ========================================================================== */
+    .game-screen {
+      gap: 14px;
+      justify-content: space-between;
+      padding-top: 14px;
+      padding-bottom: 18px;
+    }
+
+    /* Top Bar */
+    .game-header {
+      display: grid;
+      grid-template-columns: 1fr auto 1fr;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .brand-home-btn {
+      justify-self: start;
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      min-height: 42px;
+      padding: 6px 12px 6px 8px;
+      border-radius: 11px;
+      background: rgba(34, 38, 46, 0.72);
+      border: 1px solid var(--border-subtle);
+      transition: background 0.15s ease, border-color 0.15s ease, transform 0.12s ease;
+    }
+    .brand-home-btn:hover {
+      background: rgba(48, 54, 65, 0.9);
+      border-color: var(--border-strong);
+      transform: translateY(-1px);
+    }
+
+    .brand-swatches {
+      display: flex;
+      align-items: center;
+    }
+    .brand-swatches span {
+      width: 14px;
+      height: 20px;
+      display: block;
+      border: 1px solid rgba(0, 0, 0, 0.45);
+    }
+    .brand-swatches .sw-r {
+      background: linear-gradient(160deg, #5c6472, #2b2f37);
+      border-radius: 4px 2px 3px 4px;
+      transform: rotate(-6deg);
+    }
+    .brand-swatches .sw-p {
+      background: linear-gradient(160deg, #fffdf8, #eadec8);
+      margin-left: -4px;
+      border-radius: 2px;
+      z-index: 2;
+    }
+    .brand-swatches .sw-s {
+      background: linear-gradient(135deg, #f3f7fb, #9bb0c4);
+      margin-left: -4px;
+      clip-path: polygon(25% 0, 100% 0, 75% 100%, 0 100%);
+      transform: rotate(6deg);
+    }
+
+    .brand-home-text {
+      font-family: var(--font-display);
+      font-weight: 900;
+      font-size: 0.92rem;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: var(--text-light);
+    }
+
+    /* Segmented In-Game Difficulty Switcher */
+    .diff-segment {
+      display: inline-flex;
+      align-items: center;
+      padding: 4px;
+      border-radius: 12px;
+      background: var(--surface-panel-deep);
+      border: 1px solid var(--border-subtle);
+      box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.45);
+      gap: 3px;
+    }
+
+    .diff-seg-btn {
+      min-height: 34px;
+      padding: 0 14px;
+      border-radius: 8px;
+      font-family: var(--font-display);
+      font-size: 0.8rem;
+      font-weight: 800;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      color: var(--text-muted);
+      transition: background 0.16s ease, color 0.16s ease, box-shadow 0.16s ease;
+    }
+
+    .diff-seg-btn:hover:not([aria-checked="true"]) {
+      color: var(--text-light);
+      background: rgba(246, 239, 226, 0.07);
+    }
+
+    .diff-seg-btn[data-diff="easy"][aria-checked="true"] {
+      background: var(--diff-easy);
+      color: #09271d;
+      box-shadow: 0 2px 10px rgba(44, 212, 157, 0.35);
+    }
+    .diff-seg-btn[data-diff="medium"][aria-checked="true"] {
+      background: var(--diff-medium);
+      color: #291c03;
+      box-shadow: 0 2px 10px rgba(245, 180, 59, 0.35);
+    }
+    .diff-seg-btn[data-diff="hard"][aria-checked="true"] {
+      background: var(--diff-hard);
+      color: #ffffff;
+      box-shadow: 0 2px 10px rgba(255, 91, 108, 0.38);
+    }
+
+    .game-header .util-group {
+      justify-self: end;
+    }
+
+    /* Scoreboard Strip */
+    .scoreboard {
+      display: grid;
+      grid-template-columns: 1fr auto 1fr;
+      align-items: stretch;
+      background: linear-gradient(180deg, #252a33 0%, #1c2027 100%);
+      border: 1.5px solid var(--surface-panel-edge);
+      border-radius: 16px;
+      box-shadow: 0 4px 0 #101216, 0 12px 26px rgba(0, 0, 0, 0.32);
+      overflow: hidden;
+    }
+
+    .score-cell {
+      padding: 11px 22px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      position: relative;
+      transition: background 0.25s ease;
+    }
+
+    .score-cell--player {
+      border-right: 1px solid var(--border-subtle);
+    }
+    .score-cell--ai {
+      border-left: 1px solid var(--border-subtle);
+      flex-direction: row-reverse;
+      text-align: right;
+    }
+    .score-cell--ties {
+      min-width: 132px;
+      flex-direction: column;
+      justify-content: center;
+      text-align: center;
+      gap: 1px;
+      padding: 9px 18px;
+      background: rgba(16, 18, 22, 0.38);
+    }
+
+    .score-cell.flash-win { animation: flashWin 0.65s ease; }
+    .score-cell.flash-lose { animation: flashLose 0.65s ease; }
+    .score-cell.flash-tie { animation: flashTie 0.65s ease; }
+
+    @keyframes flashWin {
+      0%, 100% { background: transparent; }
+      35% { background: rgba(39, 211, 155, 0.2); }
+    }
+    @keyframes flashLose {
+      0%, 100% { background: transparent; }
+      35% { background: rgba(255, 91, 108, 0.2); }
+    }
+    @keyframes flashTie {
+      0%, 100% { background: rgba(16, 18, 22, 0.38); }
+      35% { background: rgba(245, 192, 74, 0.22); }
+    }
+
+    .score-meta {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+
+    .score-label {
+      font-family: var(--font-display);
+      font-size: 0.92rem;
+      font-weight: 900;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--text-light);
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+    }
+    .score-cell--ai .score-label {
+      justify-content: flex-end;
+    }
+
+    .score-sub {
+      font-family: var(--font-mono);
+      font-size: 0.7rem;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--text-dim);
+    }
+
+    .score-sub--diff[data-diff="easy"] { color: var(--diff-easy); }
+    .score-sub--diff[data-diff="medium"] { color: var(--diff-medium); }
+    .score-sub--diff[data-diff="hard"] { color: var(--diff-hard); }
+
+    .score-value {
+      font-family: var(--font-mono);
+      font-size: clamp(1.9rem, 3.6vw, 2.55rem);
+      font-weight: 800;
+      line-height: 1;
+      font-variant-numeric: tabular-nums;
+      color: var(--text-light);
+      transition: transform 0.2s cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+    .score-cell--player .score-value { color: #dcfdf1; }
+    .score-cell--ai .score-value { color: #ffe0e4; }
+    .score-cell--ties .score-value {
+      font-size: clamp(1.35rem, 2.4vw, 1.7rem);
+      color: var(--tie);
+    }
+    .score-value.bump {
+      animation: scoreBump 0.36s cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+    @keyframes scoreBump {
+      0%   { transform: scale(1); }
+      45%  { transform: scale(1.32); }
+      100% { transform: scale(1); }
+    }
+
+    .streak-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 3px;
+      padding: 2px 7px;
+      border-radius: 999px;
+      font-family: var(--font-mono);
+      font-size: 0.66rem;
+      font-weight: 800;
+      letter-spacing: 0.05em;
+      background: rgba(39, 211, 155, 0.18);
+      border: 1px solid rgba(39, 211, 155, 0.45);
+      color: var(--win);
+    }
+    .streak-pill[hidden] { display: none; }
+
+    /* ==========================================================================
+       4. BATTLE ARENA STAGE
+       ========================================================================== */
+    .arena {
+      position: relative;
+      flex: 1;
+      min-height: 248px;
+      border-radius: 22px;
+      padding: 20px 26px;
+      background:
+        radial-gradient(ellipse 65% 80% at 50% 50%, var(--arena-glow, rgba(66, 74, 88, 0.36)), transparent 74%),
+        linear-gradient(180deg, #1d2128 0%, #171a20 100%);
+      border: 1.5px solid var(--arena-border, var(--surface-panel-edge));
+      box-shadow: inset 0 2px 24px rgba(0, 0, 0, 0.42), 0 12px 28px rgba(0, 0, 0, 0.32);
+      display: grid;
+      grid-template-columns: 186px 1fr 186px;
+      grid-template-areas: "player center ai";
+      align-items: center;
+      gap: 18px;
+      overflow: hidden;
+      transition: border-color 0.28s ease;
+    }
+
+    /* Subtle tactile tabletop registration marks */
+    .arena::before {
+      content: "";
+      position: absolute;
+      inset: 10px;
+      border-radius: 14px;
+      border: 1px dashed rgba(246, 239, 226, 0.07);
+      pointer-events: none;
+    }
+
+    .arena[data-outcome="win"] {
+      --arena-glow: rgba(39, 211, 155, 0.2);
+      --arena-border: rgba(39, 211, 155, 0.5);
+    }
+    .arena[data-outcome="lose"] {
+      --arena-glow: rgba(255, 91, 108, 0.19);
+      --arena-border: rgba(255, 91, 108, 0.48);
+    }
+    .arena[data-outcome="tie"] {
+      --arena-glow: rgba(245, 192, 74, 0.18);
+      --arena-border: rgba(245, 192, 74, 0.48);
+    }
+
+    .duel-side {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 20px;
+      padding-bottom: 6px;
+      position: relative;
+      z-index: 2;
+    }
+    .duel-side--player { grid-area: player; }
+    .duel-side--ai { grid-area: ai; }
+
+    .side-tag {
+      font-family: var(--font-mono);
+      font-size: 0.72rem;
+      font-weight: 800;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: var(--text-muted);
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .status-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--text-dim);
+      transition: background 0.2s ease, box-shadow 0.2s ease;
+    }
+    .duel-side--player .status-dot { background: var(--win); box-shadow: 0 0 8px rgba(39, 211, 155, 0.55); }
+    .duel-side--ai[data-diff="easy"] .status-dot { background: var(--diff-easy); box-shadow: 0 0 8px rgba(44, 212, 157, 0.55); }
+    .duel-side--ai[data-diff="medium"] .status-dot { background: var(--diff-medium); box-shadow: 0 0 8px rgba(245, 180, 59, 0.55); }
+    .duel-side--ai[data-diff="hard"] .status-dot { background: var(--diff-hard); box-shadow: 0 0 8px rgba(255, 91, 108, 0.55); }
+
+    /* Pedestal Token Display */
+    .reveal-token {
+      position: relative;
+      width: 168px;
+      height: 176px;
+      border-radius: 20px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      background: rgba(17, 20, 25, 0.72);
+      border: 2px dashed rgba(246, 239, 226, 0.18);
+      transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.25s ease, box-shadow 0.25s ease;
+      overflow: visible;
+    }
+
+    .reveal-token-inner {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      border-radius: inherit;
+      overflow: hidden;
+    }
+
+    .reveal-token .token-art {
+      width: 92px;
+      height: 92px;
+      display: grid;
+      place-items: center;
+    }
+    .reveal-token .token-art svg {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+
+    .reveal-token .token-label {
+      font-family: var(--font-display);
+      font-size: 0.92rem;
+      font-weight: 900;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+    }
+
+    .token-placeholder {
+      color: var(--text-dim);
+      font-family: var(--font-mono);
+      font-size: 0.72rem;
+      font-weight: 700;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 10px;
+    }
+    .token-placeholder svg {
+      width: 52px;
+      height: 52px;
+      opacity: 0.35;
+    }
+
+    /* Revealed Material Styles (matching the choice deck!) */
+    .reveal-token.mat-rock {
+      border: none;
+      background: transparent;
+      filter: drop-shadow(0 12px 20px rgba(0, 0, 0, 0.48));
+    }
+    .reveal-token.mat-rock .reveal-token-inner {
+      background: linear-gradient(155deg, var(--rock-top) 0%, var(--rock-mid) 56%, var(--rock-deep) 100%);
+      border: 2px solid var(--rock-rim);
+      border-radius: 18px 13px 20px 11px;
+      box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.18), inset 0 -7px 0 var(--rock-plinth);
+      color: #f6f0e6;
+    }
+    .reveal-token.mat-rock .reveal-token-inner::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background-image: var(--tex-stone);
+      opacity: 0.72;
+      pointer-events: none;
+    }
+
+    .reveal-token.mat-paper {
+      border: none;
+      background: transparent;
+      filter: drop-shadow(0 12px 20px rgba(0, 0, 0, 0.42));
+    }
+    .reveal-token.mat-paper .reveal-token-inner {
+      background: linear-gradient(160deg, var(--paper-top) 0%, var(--paper-mid) 62%, var(--paper-deep) 100%);
+      border-radius: 8px 0 8px 8px;
+      clip-path: polygon(0 0, calc(100% - 26px) 0, 100% 26px, 100% 100%, 0 100%);
+      box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, 0.8), inset 0 -6px 0 var(--paper-plinth);
+      color: var(--text-ink);
+    }
+    .reveal-token.mat-paper .reveal-token-inner::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background-image: var(--tex-paper);
+      pointer-events: none;
+    }
+    .reveal-token.mat-paper .reveal-token-inner::after {
+      content: "";
+      position: absolute;
+      top: 0;
+      right: 0;
+      width: 26px;
+      height: 26px;
+      background: linear-gradient(225deg, transparent 49%, var(--paper-crease) 50%, var(--paper-fold) 100%);
+      box-shadow: -3px 3px 6px rgba(0, 0, 0, 0.15);
+    }
+
+    .reveal-token.mat-scissors {
+      border: none;
+      background: transparent;
+      filter: drop-shadow(0 12px 20px rgba(0, 0, 0, 0.48));
+    }
+    .reveal-token.mat-scissors .reveal-token-inner {
+      background: linear-gradient(132deg, var(--metal-bright) 0%, var(--metal-mid) 40%, #eef4fa 52%, var(--metal-deep) 100%);
+      clip-path: polygon(20px 0, 100% 0, 100% calc(100% - 20px), calc(100% - 20px) 100%, 0 100%, 0 20px);
+      box-shadow: inset 0 0 0 2px rgba(255, 255, 255, 0.72), inset 0 -6px 0 var(--metal-plinth);
+      color: var(--metal-ink);
+    }
+    .reveal-token.mat-scissors .reveal-token-inner::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background: repeating-linear-gradient(
+        0deg,
+        rgba(255, 255, 255, 0.08) 0px,
+        rgba(255, 255, 255, 0.08) 1px,
+        transparent 1px,
+        transparent 3px
+      );
+      pointer-events: none;
+    }
+
+    /* Winner / Loser / Tie visual emphasis */
+    .reveal-token.is-winner {
+      transform: scale(1.04);
+      filter: drop-shadow(0 0 18px rgba(39, 211, 155, 0.32)) drop-shadow(0 12px 22px rgba(0, 0, 0, 0.48));
+      z-index: 4;
+    }
+    .duel-side--ai .reveal-token.is-winner {
+      filter: drop-shadow(0 0 18px rgba(255, 91, 108, 0.34)) drop-shadow(0 12px 22px rgba(0, 0, 0, 0.48));
+    }
+    .reveal-token.is-winner::after {
+      content: "WINNER";
+      position: absolute;
+      top: -12px;
+      left: 50%;
+      transform: translateX(-50%);
+      padding: 2px 10px;
+      border-radius: 999px;
+      font-family: var(--font-mono);
+      font-size: 0.64rem;
+      font-weight: 800;
+      letter-spacing: 0.1em;
+      background: var(--win);
+      color: #07291d;
+      box-shadow: 0 3px 10px rgba(0, 0, 0, 0.38);
+      z-index: 6;
+    }
+    .duel-side--ai .reveal-token.is-winner::after {
+      background: var(--lose);
+      color: #ffffff;
+      box-shadow: 0 3px 10px rgba(0, 0, 0, 0.38);
+    }
+
+    .reveal-token.is-loser {
+      opacity: 0.56;
+      transform: scale(0.92);
+    }
+
+    .reveal-token.is-tie {
+      transform: scale(1);
+      filter: drop-shadow(0 0 12px rgba(245, 192, 74, 0.22)) drop-shadow(0 12px 20px rgba(0, 0, 0, 0.42));
+    }
+
+    /* Shaking Fist Animation (brief ~600ms 3-beat countdown) */
+    .reveal-token.is-shaking {
+      border-style: solid;
+      border-color: rgba(246, 239, 226, 0.28);
+      background: linear-gradient(180deg, rgba(46, 52, 62, 0.9), rgba(26, 30, 36, 0.95));
+    }
+    .duel-side--player .reveal-token.is-shaking .token-art {
+      animation: fistShakeLeft 0.21s ease-in-out 3;
+    }
+    .duel-side--ai .reveal-token.is-shaking .token-art {
+      animation: fistShakeRight 0.21s ease-in-out 3;
+    }
+
+    @keyframes fistShakeLeft {
+      0%, 100% { transform: translateY(0) rotate(0deg); }
+      45%      { transform: translateY(-18px) rotate(-10deg); }
+      80%      { transform: translateY(8px) rotate(6deg); }
+    }
+    @keyframes fistShakeRight {
+      0%, 100% { transform: scaleX(-1) translateY(0) rotate(0deg); }
+      45%      { transform: scaleX(-1) translateY(-18px) rotate(-10deg); }
+      80%      { transform: scaleX(-1) translateY(8px) rotate(6deg); }
+    }
+
+    .reveal-token.pop-in .reveal-token-inner {
+      animation: tokenRevealPop 0.32s cubic-bezier(0.22, 1.32, 0.36, 1) both;
+    }
+    @keyframes tokenRevealPop {
+      0%   { transform: scale(0.68) rotate(-4deg); opacity: 0.4; }
+      65%  { transform: scale(1.09) rotate(1deg); opacity: 1; }
+      100% { transform: scale(1) rotate(0deg); opacity: 1; }
+    }
+
+    /* Material Impact Sparks on Win */
+    .spark-layer {
+      position: absolute;
+      inset: -16px;
+      pointer-events: none;
+      z-index: 7;
+    }
+    .spark {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      width: 10px;
+      height: 10px;
+      opacity: 0;
+      animation: sparkBurst 0.56s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+    .spark--rock {
+      background: var(--rock-accent);
+      clip-path: polygon(20% 0, 100% 25%, 75% 100%, 0 70%);
+    }
+    .spark--paper {
+      width: 13px;
+      height: 7px;
+      background: var(--paper-top);
+      border-radius: 1px;
+    }
+    .spark--scissors {
+      width: 14px;
+      height: 4px;
+      background: linear-gradient(90deg, #ffffff, var(--metal-accent-bright));
+      clip-path: polygon(0 50%, 50% 0, 100% 50%, 50% 100%);
+    }
+
+    @keyframes sparkBurst {
+      0% {
+        opacity: 1;
+        transform: translate(-50%, -50%) rotate(var(--r, 0deg)) scale(0.5);
+      }
+      70% { opacity: 1; }
+      100% {
+        opacity: 0;
+        transform: translate(calc(-50% + var(--tx)), calc(-50% + var(--ty))) rotate(calc(var(--r, 0deg) + 120deg)) scale(1.1);
+      }
+    }
+
+    /* Center Arena Column */
+    .arena-center {
+      grid-area: center;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      gap: 10px;
+      padding: 4px 10px;
+      position: relative;
+      z-index: 3;
+      min-height: 168px;
+    }
+
+    .vs-badge {
+      width: 62px;
+      height: 62px;
+      border-radius: 16px;
+      display: grid;
+      place-items: center;
+      font-family: var(--font-display);
+      font-size: 1.25rem;
+      font-weight: 900;
+      letter-spacing: 0.06em;
+      color: var(--text-light);
+      background: linear-gradient(145deg, #323844, #1c2028);
+      border: 2px solid var(--surface-panel-edge);
+      box-shadow: 0 5px 0 #0e1014, 0 8px 18px rgba(0, 0, 0, 0.35);
+      transform: rotate(-4deg);
+    }
+
+    .ready-prompt {
+      margin: 2px 0 0;
+      font-family: var(--font-display);
+      font-size: 1.02rem;
+      font-weight: 700;
+      color: var(--text-light);
+    }
+    .ready-sub {
+      margin: -4px 0 0;
+      font-size: 0.83rem;
+      color: var(--text-muted);
+      max-width: 290px;
+    }
+
+    .countdown-word {
+      font-family: var(--font-display);
+      font-size: clamp(1.45rem, 3vw, 2.05rem);
+      font-weight: 900;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--paper-top);
+      text-shadow: 0 4px 14px rgba(0, 0, 0, 0.5);
+      animation: beatPulse 0.2s ease-out;
+    }
+    @keyframes beatPulse {
+      from { transform: scale(1.26); opacity: 0.65; }
+      to   { transform: scale(1); opacity: 1; }
+    }
+
+    .result-banner {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 6px;
+      animation: resultSlideUp 0.28s cubic-bezier(0.22, 1, 0.36, 1) both;
+    }
+    @keyframes resultSlideUp {
+      from { opacity: 0; transform: translateY(8px) scale(0.95); }
+      to   { opacity: 1; transform: translateY(0) scale(1); }
+    }
+
+    .outcome-pill {
+      display: inline-block;
+      padding: 6px 18px;
+      border-radius: 10px;
+      font-family: var(--font-display);
+      font-size: clamp(1.3rem, 3vw, 1.85rem);
+      font-weight: 900;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      line-height: 1.1;
+    }
+    .outcome-pill--win {
+      background: var(--win-bg);
+      border: 2px solid var(--win);
+      color: #6df2c4;
+      box-shadow: 0 0 22px rgba(39, 211, 155, 0.25);
+    }
+    .outcome-pill--lose {
+      background: var(--lose-bg);
+      border: 2px solid var(--lose);
+      color: #ff94a0;
+      box-shadow: 0 0 22px rgba(255, 91, 108, 0.25);
+    }
+    .outcome-pill--tie {
+      background: var(--tie-bg);
+      border: 2px solid var(--tie);
+      color: #fbd478;
+      box-shadow: 0 0 22px rgba(245, 192, 74, 0.22);
+    }
+
+    .rule-callout {
+      margin: 2px 0 0;
+      font-family: var(--font-display);
+      font-size: 0.98rem;
+      font-weight: 800;
+      color: var(--text-light);
+      letter-spacing: 0.01em;
+    }
+
+    .feedback-tip {
+      margin: 0;
+      font-size: 0.82rem;
+      color: var(--text-muted);
+      max-width: 320px;
+      line-height: 1.38;
+    }
+
+    .btn-next-round {
+      margin-top: 6px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      min-height: 40px;
+      padding: 8px 18px;
+      border-radius: 10px;
+      font-family: var(--font-display);
+      font-size: 0.84rem;
+      font-weight: 900;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: var(--text-ink);
+      background: linear-gradient(180deg, #fffaf0, #eadec8);
+      border: 1.5px solid #ffffff;
+      box-shadow: 0 4px 0 #9f8d6f, 0 8px 18px rgba(0, 0, 0, 0.35);
+      transition: transform 0.12s ease, box-shadow 0.12s ease;
+    }
+    .btn-next-round:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 6px 0 #9f8d6f, 0 10px 22px rgba(0, 0, 0, 0.42);
+    }
+    .btn-next-round:active {
+      transform: translateY(2px);
+      box-shadow: 0 2px 0 #9f8d6f;
+    }
+    .btn-next-round svg {
+      width: 15px;
+      height: 15px;
+    }
+
+    /* Subtle Status Toast (e.g., Difficulty changed / Score reset) */
+    .toast-bar {
+      position: absolute;
+      top: 10px;
+      left: 50%;
+      transform: translateX(-50%) translateY(-10px);
+      padding: 5px 13px;
+      border-radius: 999px;
+      background: rgba(17, 19, 24, 0.94);
+      border: 1px solid var(--border-strong);
+      font-family: var(--font-mono);
+      font-size: 0.7rem;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: var(--paper-top);
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.2s ease, transform 0.2s ease;
+      z-index: 8;
+      white-space: nowrap;
+    }
+    .toast-bar.visible {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+
+    /* ==========================================================================
+       5. COMPACT ROUND HISTORY RIBBON
+       ========================================================================== */
+    .history-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      min-height: 32px;
+      padding: 0 4px;
+    }
+
+    .history-chips {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      overflow-x: auto;
+      scrollbar-width: none;
+      padding: 2px 0;
+    }
+    .history-chips::-webkit-scrollbar { display: none; }
+
+    .history-empty {
+      font-family: var(--font-mono);
+      font-size: 0.73rem;
+      color: var(--text-dim);
+      letter-spacing: 0.03em;
+    }
+
+    .history-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 3px 9px;
+      border-radius: 999px;
+      font-family: var(--font-mono);
+      font-size: 0.68rem;
+      font-weight: 800;
+      letter-spacing: 0.04em;
+      white-space: nowrap;
+      border: 1px solid transparent;
+      flex-shrink: 0;
+    }
+    .history-chip--win {
+      background: rgba(39, 211, 155, 0.14);
+      border-color: rgba(39, 211, 155, 0.35);
+      color: #7df4cb;
+    }
+    .history-chip--lose {
+      background: rgba(255, 91, 108, 0.14);
+      border-color: rgba(255, 91, 108, 0.35);
+      color: #ff9aa5;
+    }
+    .history-chip--tie {
+      background: rgba(245, 192, 74, 0.14);
+      border-color: rgba(245, 192, 74, 0.35);
+      color: #fbd682;
+    }
+
+    .history-stats {
+      font-family: var(--font-mono);
+      font-size: 0.72rem;
+      font-weight: 700;
+      color: var(--text-muted);
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+
+    /* ==========================================================================
+       6. SIGNATURE TACTILE CHOICE CARDS (ROCK / PAPER / SCISSORS)
+       ========================================================================== */
+    .deck-section {
+      display: flex;
+      flex-direction: column;
+      gap: 15px;
+    }
+
+    .deck-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 2px;
+    }
+
+    .deck-hint {
+      font-family: var(--font-mono);
+      font-size: 0.7rem;
+      color: var(--text-dim);
+    }
+
+    .choice-deck {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 18px;
+    }
+
+    .choice-card {
+      position: relative;
+      height: 182px;
+      border-radius: 14px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      padding: 16px 14px 20px;
+      transition: transform 0.16s cubic-bezier(0.22, 1, 0.36, 1), filter 0.16s ease;
+      isolation: isolate;
+      text-align: center;
+    }
+
+    .choice-card:disabled {
+      cursor: wait;
+    }
+
+    .choice-card:not(:disabled):hover {
+      transform: translateY(-6px);
+    }
+
+    .choice-card:not(:disabled):active {
+      transform: translateY(4px);
+    }
+
+    .choice-surface {
+      position: absolute;
+      inset: 0;
+      z-index: -1;
+      overflow: hidden;
+      transition: box-shadow 0.16s ease, border-color 0.16s ease, filter 0.16s ease;
+    }
+
+    .choice-icon {
+      width: 78px;
+      height: 78px;
+      display: grid;
+      place-items: center;
+      transition: transform 0.22s cubic-bezier(0.34, 1.56, 0.64, 1);
+      position: relative;
+      z-index: 2;
+    }
+    .choice-icon svg {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+
+    .choice-title {
+      font-family: var(--font-display);
+      font-size: 1.28rem;
+      font-weight: 900;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      line-height: 1.05;
+      position: relative;
+      z-index: 2;
+    }
+
+    .choice-beats {
+      font-family: var(--font-mono);
+      font-size: 0.71rem;
+      font-weight: 700;
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+      position: relative;
+      z-index: 2;
+    }
+
+    .choice-key {
+      position: absolute;
+      top: 11px;
+      left: 12px;
+      padding: 2px 7px;
+      border-radius: 6px;
+      font-family: var(--font-mono);
+      font-size: 0.68rem;
+      font-weight: 800;
+      letter-spacing: 0.04em;
+      z-index: 3;
+      pointer-events: none;
+    }
+
+    .choice-picked-tag {
+      position: absolute;
+      top: -10px;
+      left: 50%;
+      transform: translateX(-50%) scale(0.85);
+      padding: 2px 10px;
+      border-radius: 999px;
+      font-family: var(--font-mono);
+      font-size: 0.64rem;
+      font-weight: 800;
+      letter-spacing: 0.09em;
+      text-transform: uppercase;
+      background: var(--focus-ring);
+      color: var(--text-ink);
+      box-shadow: 0 3px 10px rgba(0, 0, 0, 0.45);
+      opacity: 0;
+      transition: opacity 0.16s ease, transform 0.16s ease;
+      z-index: 5;
+      pointer-events: none;
+      white-space: nowrap;
+    }
+    .choice-card.is-selected .choice-picked-tag {
+      opacity: 1;
+      transform: translateX(-50%) scale(1);
+    }
+
+    /* ---------- ROCK CARD: Rugged Basalt Stone & Charcoal Gray ---------- */
+    .choice-card--rock {
+      color: #f7f1e7;
+      filter: drop-shadow(0 12px 20px rgba(0, 0, 0, 0.44));
+    }
+    .choice-card--rock .choice-surface {
+      background:
+        radial-gradient(circle at 22% 18%, rgba(255, 255, 255, 0.13), transparent 45%),
+        radial-gradient(circle at 82% 85%, rgba(243, 156, 56, 0.16), transparent 48%),
+        linear-gradient(155deg, #4b525e 0%, #343942 46%, #242830 100%);
+      border: 2px solid #757f90;
+      border-top-color: #939dae;
+      border-bottom-color: #111317;
+      border-radius: 18px 12px 16px 10px;
+      box-shadow:
+        inset 0 2px 0 rgba(255, 255, 255, 0.2),
+        inset 0 -9px 0 var(--rock-plinth),
+        inset 0 -18px 20px rgba(0, 0, 0, 0.28);
+    }
+    /* Mineral grain + subtle chiseled crack artwork */
+    .choice-card--rock .choice-surface::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background-image: var(--tex-stone);
+      opacity: 0.85;
+    }
+    .choice-card--rock .choice-surface::after {
+      content: "";
+      position: absolute;
+      left: 16px;
+      right: 16px;
+      bottom: 9px;
+      height: 4px;
+      border-radius: 2px;
+      background: linear-gradient(90deg, var(--rock-accent), #ffbe6b 50%, var(--rock-accent));
+      opacity: 0.88;
+    }
+    .choice-card--rock .stone-cracks {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      opacity: 0.32;
+    }
+    .choice-card--rock .choice-beats {
+      color: #ffc57a;
+    }
+    .choice-card--rock .choice-key {
+      background: rgba(15, 17, 21, 0.62);
+      border: 1px solid rgba(246, 239, 226, 0.24);
+      color: #e6dfd2;
+    }
+    .choice-card--rock:not(:disabled):hover {
+      filter: drop-shadow(0 18px 26px rgba(0, 0, 0, 0.52));
+    }
+    .choice-card--rock:not(:disabled):hover .choice-surface {
+      border-color: var(--rock-accent);
+      box-shadow:
+        0 0 24px rgba(243, 156, 56, 0.24),
+        inset 0 2px 0 rgba(255, 255, 255, 0.24),
+        inset 0 -9px 0 var(--rock-plinth);
+    }
+    .choice-card--rock:not(:disabled):active .choice-surface {
+      box-shadow: inset 0 -4px 0 var(--rock-plinth);
+    }
+    .choice-card--rock:not(:disabled):hover .choice-icon {
+      transform: scale(1.08) rotate(-5deg);
+    }
+    .choice-card--rock.is-selected .choice-surface {
+      border-color: var(--focus-ring);
+      box-shadow:
+        inset 0 0 0 1.5px var(--focus-ring),
+        inset 0 -9px 0 var(--rock-plinth),
+        0 0 22px rgba(247, 202, 68, 0.24);
+    }
+
+    /* ---------- PAPER CARD: Clean Folded Origami & Warm Cream ---------- */
+    .choice-card--paper {
+      color: var(--text-ink);
+      filter: drop-shadow(0 12px 20px rgba(0, 0, 0, 0.36));
+    }
+    .choice-card--paper .choice-surface {
+      background:
+        linear-gradient(180deg, transparent 49.4%, rgba(155, 137, 108, 0.18) 50%, rgba(255, 255, 255, 0.42) 50.8%, transparent 54%),
+        linear-gradient(155deg, var(--paper-top) 0%, var(--paper-mid) 58%, var(--paper-deep) 100%);
+      border-radius: 10px 0 10px 10px;
+      clip-path: polygon(0 0, calc(100% - 30px) 0, 100% 30px, 100% 100%, 0 100%);
+      box-shadow:
+        inset 0 0 0 2px rgba(255, 253, 247, 0.9),
+        inset 0 -9px 0 var(--paper-plinth),
+        inset 0 -11px 0 #d9cab0,
+        inset 0 -13px 0 #f6efe2,
+        inset 0 -14px 0 #ccbba0;
+    }
+    /* Cotton fiber paper texture */
+    .choice-card--paper .choice-surface::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background-image: var(--tex-paper);
+    }
+    /* Authentic folded dog-ear top-right corner */
+    .choice-card--paper .choice-surface::after {
+      content: "";
+      position: absolute;
+      top: 0;
+      right: 0;
+      width: 30px;
+      height: 30px;
+      background: linear-gradient(225deg, transparent 49%, #c5b496 50%, #e7dac2 68%, #f4ebdb 100%);
+      box-shadow: -3px 4px 7px rgba(55, 42, 22, 0.2);
+      transition: transform 0.2s ease, width 0.2s ease, height 0.2s ease;
+    }
+    .choice-card--paper .paper-accent-bar {
+      position: absolute;
+      left: 16px;
+      right: 16px;
+      bottom: 13px;
+      height: 4px;
+      border-radius: 2px;
+      background: var(--paper-accent);
+      opacity: 0.85;
+      pointer-events: none;
+    }
+    .choice-card--paper .choice-beats {
+      color: var(--paper-accent);
+    }
+    .choice-card--paper .choice-key {
+      background: rgba(31, 91, 166, 0.12);
+      border: 1px solid rgba(31, 91, 166, 0.34);
+      color: #16447e;
+    }
+    .choice-card--paper:not(:disabled):hover {
+      filter: drop-shadow(0 18px 26px rgba(0, 0, 0, 0.44));
+    }
+    .choice-card--paper:not(:disabled):hover .choice-surface::after {
+      width: 34px;
+      height: 34px;
+    }
+    .choice-card--paper:not(:disabled):hover .choice-icon {
+      transform: scale(1.08) translateY(-2px) rotate(3deg);
+    }
+    .choice-card--paper.is-selected {
+      filter: drop-shadow(0 0 12px rgba(247, 202, 68, 0.45)) drop-shadow(0 12px 20px rgba(0, 0, 0, 0.4));
+    }
+    .choice-card--paper.is-selected .choice-surface {
+      box-shadow:
+        inset 0 0 0 3px var(--focus-ring),
+        inset 0 -9px 0 var(--paper-plinth);
+    }
+
+    /* ---------- SCISSORS CARD: Bright Brushed Metal & Sharp-Edged Accents ---------- */
+    .choice-card--scissors {
+      color: var(--metal-ink);
+      filter: drop-shadow(0 12px 22px rgba(0, 0, 0, 0.42));
+    }
+    .choice-card--scissors .choice-surface {
+      background:
+        repeating-linear-gradient(
+          0deg,
+          rgba(255, 255, 255, 0.14) 0px,
+          rgba(255, 255, 255, 0.14) 1px,
+          transparent 1px,
+          transparent 3px
+        ),
+        linear-gradient(130deg, #f6f9fd 0%, #cdd7e3 32%, #f1f6fb 48%, #b2c1d1 70%, #d8e2ec 88%, #9aaabd 100%);
+      clip-path: polygon(22px 0, 100% 0, 100% calc(100% - 22px), calc(100% - 22px) 100%, 0 100%, 0 22px);
+      box-shadow:
+        inset 0 0 0 2px rgba(255, 255, 255, 0.85),
+        inset 0 -9px 0 var(--metal-plinth);
+    }
+    /* Diagonal sweeping metallic gleam */
+    .choice-card--scissors .choice-surface::before {
+      content: "";
+      position: absolute;
+      top: -20%;
+      left: -80%;
+      width: 56%;
+      height: 140%;
+      background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.68), transparent);
+      transform: skewX(-26deg);
+      transition: left 0.55s cubic-bezier(0.22, 1, 0.36, 1);
+      pointer-events: none;
+    }
+    .choice-card--scissors:not(:disabled):hover .choice-surface::before {
+      left: 135%;
+    }
+    /* Sharp anodized crimson slash stripe */
+    .choice-card--scissors .choice-surface::after {
+      content: "";
+      position: absolute;
+      top: 0;
+      right: 0;
+      width: 72px;
+      height: 8px;
+      background: linear-gradient(90deg, var(--metal-accent), var(--metal-accent-bright));
+      clip-path: polygon(10px 0, 100% 0, 100% 100%, 0 100%);
+    }
+    .choice-card--scissors .metal-rivets {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+    }
+    .choice-card--scissors .metal-rivets i {
+      position: absolute;
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: radial-gradient(circle at 30% 30%, #ffffff, #677688);
+      box-shadow: 0 1px 1px rgba(0, 0, 0, 0.45);
+    }
+    .choice-card--scissors .metal-rivets i:nth-child(1) { top: 12px; right: 12px; }
+    .choice-card--scissors .metal-rivets i:nth-child(2) { bottom: 18px; left: 12px; }
+    .choice-card--scissors .metal-accent-bar {
+      position: absolute;
+      left: 24px;
+      right: 28px;
+      bottom: 9px;
+      height: 4px;
+      background: var(--metal-accent);
+      clip-path: polygon(4px 0, 100% 0, calc(100% - 4px) 100%, 0 100%);
+      pointer-events: none;
+    }
+    .choice-card--scissors .choice-beats {
+      color: #a31d30;
+    }
+    .choice-card--scissors .choice-key {
+      top: 11px;
+      left: 20px;
+      background: rgba(17, 22, 31, 0.14);
+      border: 1px solid rgba(17, 22, 31, 0.34);
+      color: #151e2b;
+    }
+    .choice-card--scissors:not(:disabled):hover {
+      filter: drop-shadow(0 18px 26px rgba(0, 0, 0, 0.5));
+    }
+    .choice-card--scissors:not(:disabled):hover .choice-icon {
+      transform: scale(1.09) rotate(6deg);
+    }
+    .choice-card--scissors.is-selected {
+      filter: drop-shadow(0 0 12px rgba(247, 202, 68, 0.45)) drop-shadow(0 12px 22px rgba(0, 0, 0, 0.44));
+    }
+    .choice-card--scissors.is-selected .choice-surface {
+      box-shadow:
+        inset 0 0 0 3px var(--focus-ring),
+        inset 0 -9px 0 var(--metal-plinth);
+    }
+
+    /* Dim unselected cards subtly during active shake reveal */
+    .choice-deck.is-busy .choice-card:not(.is-selected) {
+      opacity: 0.65;
+      filter: saturate(0.75);
+    }
+
+    /* ==========================================================================
+       7. ACCESSIBLE RULES & AI GUIDE MODAL
+       ========================================================================== */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 100;
+      background: rgba(10, 12, 16, 0.78);
+      backdrop-filter: blur(5px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      animation: fadeOverlay 0.2s ease;
+    }
+    .modal-backdrop[hidden] {
+      display: none !important;
+    }
+    @keyframes fadeOverlay {
+      from { opacity: 0; }
+      to   { opacity: 1; }
+    }
+
+    .modal-card {
+      width: 100%;
+      max-width: 520px;
+      max-height: calc(100dvh - 40px);
+      overflow-y: auto;
+      border-radius: 20px;
+      background: linear-gradient(180deg, #272c35 0%, #1d2128 100%);
+      border: 2px solid var(--surface-panel-edge);
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.65);
+      padding: 24px;
+      color: var(--text-light);
+      display: flex;
+      flex-direction: column;
+      gap: 18px;
+      animation: modalPop 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    @keyframes modalPop {
+      from { opacity: 0; transform: scale(0.94) translateY(8px); }
+      to   { opacity: 1; transform: scale(1) translateY(0); }
+    }
+
+    .modal-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      border-bottom: 1px solid var(--border-subtle);
+      padding-bottom: 12px;
+    }
+    .modal-title {
+      margin: 0;
+      font-family: var(--font-display);
+      font-size: 1.25rem;
+      font-weight: 900;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+    }
+
+    .rules-diagram {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+    }
+    .rule-tile {
+      padding: 12px 10px;
+      border-radius: 12px;
+      text-align: center;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 4px;
+      font-size: 0.8rem;
+      border: 1px solid var(--border-subtle);
+      background: rgba(16, 19, 24, 0.55);
+    }
+    .rule-tile svg {
+      width: 38px;
+      height: 38px;
+      margin-bottom: 2px;
+    }
+    .rule-tile strong {
+      display: block;
+      font-family: var(--font-display);
+      font-size: 0.9rem;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      margin-bottom: 2px;
+    }
+    .rule-tile span {
+      color: var(--text-muted);
+      font-size: 0.77rem;
+    }
+
+    .modal-list {
+      margin: 0;
+      padding: 0;
+      list-style: none;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .modal-list li {
+      padding: 10px 12px;
+      border-radius: 10px;
+      background: rgba(16, 19, 24, 0.48);
+      border: 1px solid var(--border-subtle);
+      font-size: 0.84rem;
+      color: var(--text-muted);
+      line-height: 1.4;
+    }
+    .modal-list li strong {
+      font-family: var(--font-display);
+      letter-spacing: 0.03em;
+    }
+    .tag-easy { color: var(--diff-easy); }
+    .tag-med { color: var(--diff-medium); }
+    .tag-hard { color: var(--diff-hard); }
+
+    .fair-play-note {
+      padding: 10px 13px;
+      border-radius: 10px;
+      background: rgba(246, 239, 226, 0.07);
+      border-left: 3px solid var(--tie);
+      font-size: 0.8rem;
+      color: var(--text-light);
+    }
+
+    .shortcut-grid {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px 14px;
+      font-size: 0.78rem;
+      color: var(--text-muted);
+    }
+
+    /* ==========================================================================
+       8. RESPONSIVE BREAKPOINTS (TABLET & MOBILE)
+       ========================================================================== */
+    @media (max-width: 820px) {
+      .game-header {
+        grid-template-columns: 1fr auto;
+        grid-template-rows: auto auto;
+        gap: 10px;
+      }
+      .brand-home-btn { grid-column: 1; grid-row: 1; }
+      .game-header .util-group { grid-column: 2; grid-row: 1; }
+      .diff-segment {
+        grid-column: 1 / -1;
+        grid-row: 2;
+        justify-self: center;
+        width: 100%;
+        max-width: 380px;
+      }
+      .diff-seg-btn { flex: 1; }
+
+      .arena {
+        grid-template-columns: 1fr 1fr;
+        grid-template-areas:
+          "player ai"
+          "center center";
+        padding: 18px 16px;
+        gap: 14px;
+        min-height: 0;
+      }
+      .arena-center {
+        min-height: 112px;
+        padding: 4px 4px 0;
+        border-top: 1px solid rgba(246, 239, 226, 0.08);
+        padding-top: 12px;
+      }
+      .reveal-token {
+        width: 144px;
+        height: 150px;
+      }
+      .reveal-token .token-art {
+        width: 78px;
+        height: 78px;
+      }
+      .vs-badge {
+        width: 46px;
+        height: 46px;
+        font-size: 1rem;
+        border-radius: 12px;
+      }
+    }
+
+    @media (max-width: 660px) {
+      .screen {
+        padding: 12px 14px 18px;
+      }
+
+      .start-screen {
+        gap: 12px;
+        padding-top: 12px;
+        padding-bottom: 16px;
+      }
+      .start-main {
+        gap: 13px;
+        padding: 2px 0;
+      }
+      .diff-cards {
+        grid-template-columns: 1fr;
+        gap: 9px;
+      }
+      .diff-card {
+        padding: 10px 14px;
+        gap: 3px;
+      }
+      .diff-desc {
+        font-size: 0.79rem;
+      }
+      .btn-arcade-primary {
+        width: 100%;
+        padding: 14px 24px;
+        font-size: 1.05rem;
+      }
+
+      .hero-token {
+        width: 62px;
+        height: 66px;
+      }
+      .hero-token svg {
+        width: 39px;
+        height: 39px;
+      }
+      .hero-title {
+        font-size: 1.85rem;
+        gap: 7px 9px;
+      }
+      .word-rock, .word-paper, .word-scissors {
+        padding: 7px 14px 10px;
+      }
+      .hero-subtitle {
+        font-size: 0.88rem;
+      }
+
+      .rules-strip {
+        border-radius: 12px;
+        padding: 7px 10px;
+        gap: 5px 10px;
+        font-size: 0.74rem;
+      }
+
+      .btn-util .util-label {
+        display: none;
+      }
+      .btn-util {
+        padding: 0;
+        width: 42px;
+        height: 42px;
+      }
+
+      .score-cell {
+        padding: 9px 12px;
+        gap: 6px;
+      }
+      .score-cell--ties {
+        min-width: 82px;
+        padding: 8px 10px;
+      }
+      .score-label {
+        font-size: 0.78rem;
+      }
+      .score-sub {
+        font-size: 0.62rem;
+      }
+
+      .reveal-token {
+        width: 126px;
+        height: 132px;
+      }
+      .reveal-token .token-art {
+        width: 68px;
+        height: 68px;
+      }
+      .reveal-token .token-label {
+        font-size: 0.8rem;
+      }
+
+      .choice-deck {
+        gap: 10px;
+      }
+      .choice-card {
+        height: 142px;
+        padding: 12px 6px 16px;
+        gap: 4px;
+      }
+      .choice-icon {
+        width: 56px;
+        height: 56px;
+      }
+      .choice-title {
+        font-size: 0.92rem;
+        letter-spacing: 0.04em;
+      }
+      .choice-beats {
+        font-size: 0.6rem;
+        letter-spacing: 0.02em;
+      }
+      .choice-key,
+      .deck-hint,
+      .start-footer-hint {
+        display: none;
+      }
+      .choice-card--paper .choice-surface {
+        clip-path: polygon(0 0, calc(100% - 20px) 0, 100% 20px, 100% 100%, 0 100%);
+      }
+      .choice-card--paper .choice-surface::after {
+        width: 20px;
+        height: 20px;
+      }
+      .choice-card--scissors .choice-surface {
+        clip-path: polygon(14px 0, 100% 0, 100% calc(100% - 14px), calc(100% - 14px) 100%, 0 100%, 0 14px);
+      }
+
+      .rules-diagram {
+        grid-template-columns: 1fr;
+      }
+      .rule-tile {
+        flex-direction: row;
+        text-align: left;
+        gap: 12px;
+      }
+    }
+
+    @media (max-width: 380px) {
+      .word-rock, .word-paper, .word-scissors {
+        padding: 8px 13px 7px;
+      }
+      .reveal-token {
+        width: 112px;
+        height: 120px;
+      }
+      .choice-card {
+        height: 132px;
+      }
+    }
+
+    /* ==========================================================================
+       9. REDUCED MOTION PREFERENCES
+       ========================================================================== */
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0.01ms !important;
+        scroll-behavior: auto !important;
+      }
+      .hero-token--rock { transform: rotate(-10deg) translateX(10px) translateY(6px); }
+      .hero-token--paper { transform: translateY(-4px) scale(1.05); }
+      .hero-token--scissors { transform: rotate(10deg) translateX(-10px) translateY(6px); }
+    }
+  </style>
+</head>
+<body>
+  <a class="skip-link" href="#main-content">Skip to game</a>
+
+  <div class="app-shell">
+    <!-- ======================================================================
+         SCREEN 1: WELCOMING START SCREEN
+         ====================================================================== -->
+    <main id="main-content" style="width:100%;display:flex;flex-direction:column;align-items:center;flex:1;">
+      <section id="start-screen" class="screen start-screen" aria-labelledby="hero-heading">
+        <header class="start-topbar">
+          <div class="edition-pill">
+            <span class="tri-dots" aria-hidden="true">
+              <span class="dot-rock"></span>
+              <span class="dot-paper"></span>
+              <span class="dot-scissors"></span>
+            </span>
+            <span>Material Arcade</span>
+          </div>
+          <div class="util-group">
+            <button type="button" class="btn-util js-open-rules" aria-label="View game rules and AI guide">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <circle cx="12" cy="12" r="9.5"/>
+                <path d="M9.4 9.3a2.7 2.7 0 0 1 5.2.9c0 1.8-2.6 2.2-2.6 3.9"/>
+                <circle cx="12" cy="17.3" r="0.7" fill="currentColor"/>
+              </svg>
+              <span class="util-label">Rules</span>
+            </button>
+            <button type="button" class="btn-util js-toggle-sound" aria-pressed="true" aria-label="Toggle sound effects">
+              <svg class="icon-sound-on" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/>
+                <path d="M15.5 8.5a5 5 0 0 1 0 7"/>
+                <path d="M19 5.5a9.5 9.5 0 0 1 0 13"/>
+              </svg>
+              <svg class="icon-sound-off" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/>
+                <line x1="22" y1="9" x2="16" y2="15"/>
+                <line x1="16" y1="9" x2="22" y2="15"/>
+              </svg>
+              <span class="util-label sound-label-on">Sound On</span>
+              <span class="util-label sound-label-off">Muted</span>
+            </button>
+          </div>
+        </header>
+
+        <div class="start-main">
+          <!-- Tactile Three-Material Floating Emblems -->
+          <div class="hero-emblems" aria-hidden="true">
+            <div class="hero-token hero-token--rock" data-art="rock"></div>
+            <div class="hero-token hero-token--paper" data-art="paper"></div>
+            <div class="hero-token hero-token--scissors" data-art="scissors"></div>
+          </div>
+
+          <h1 id="hero-heading" class="hero-title">
+            <span class="word-rock">Rock</span>
+            <span class="word-paper">Paper</span>
+            <span class="word-scissors">Scissors</span>
+          </h1>
+
+          <p class="hero-subtitle">
+            Challenge the AI in a fast, tactile duel of rugged stone, folded cream paper, and sharp brushed steel.
+          </p>
+
+          <div class="rules-strip" aria-label="Standard rules summary">
+            <span class="rules-strip-item">
+              <strong>Rock</strong> <span class="rules-verb rules-verb--rock">crushes</span> <strong>Scissors</strong>
+            </span>
+            <span class="rules-strip-item">
+              <strong>Scissors</strong> <span class="rules-verb rules-verb--scissors">cuts</span> <strong>Paper</strong>
+            </span>
+            <span class="rules-strip-item">
+              <strong>Paper</strong> <span class="rules-verb rules-verb--paper">wraps</span> <strong>Rock</strong>
+            </span>
+          </div>
+
+          <!-- Difficulty Selection -->
+          <div class="difficulty-block">
+            <p class="section-eyebrow" id="start-diff-label">Select AI Difficulty</p>
+            <div class="diff-cards" role="radiogroup" aria-labelledby="start-diff-label">
+              <button type="button" class="diff-card js-diff-option" role="radio" data-diff="easy" aria-checked="false">
+                <span class="diff-check" aria-hidden="true">Selected</span>
+                <div class="diff-card-head">
+                  <span class="diff-name">Easy</span>
+                  <span class="diff-bars" aria-hidden="true"><i class="on"></i><i></i><i></i></span>
+                </div>
+                <span class="diff-persona">Rookie AI</span>
+                <p class="diff-desc">Mostly random throws. Casual pace and great for warming up.</p>
+              </button>
+
+              <button type="button" class="diff-card js-diff-option" role="radio" data-diff="medium" aria-checked="true">
+                <span class="diff-check" aria-hidden="true">Selected</span>
+                <div class="diff-card-head">
+                  <span class="diff-name">Medium</span>
+                  <span class="diff-bars" aria-hidden="true"><i class="on"></i><i class="on"></i><i></i></span>
+                </div>
+                <span class="diff-persona">Rival AI</span>
+                <p class="diff-desc">Sometimes reacts to your recent moves, yet still makes mistakes.</p>
+              </button>
+
+              <button type="button" class="diff-card js-diff-option" role="radio" data-diff="hard" aria-checked="false">
+                <span class="diff-check" aria-hidden="true">Selected</span>
+                <div class="diff-card-head">
+                  <span class="diff-name">Hard</span>
+                  <span class="diff-bars" aria-hidden="true"><i class="on"></i><i class="on"></i><i class="on"></i></span>
+                </div>
+                <span class="diff-persona">Tactician AI</span>
+                <p class="diff-desc">Reads your patterns &amp; sequences while staying fair and winnable.</p>
+              </button>
+            </div>
+          </div>
+
+          <!-- Launch CTA -->
+          <div class="start-cta-wrap">
+            <button type="button" id="start-play-btn" class="btn-arcade-primary">
+              <span>Start Playing</span>
+              <span class="arrow" aria-hidden="true">&rarr;</span>
+            </button>
+          </div>
+        </div>
+
+        <footer class="start-footer-hint">
+          Keyboard ready: <span class="kbd">R</span>/<span class="kbd">1</span> Rock &middot;
+          <span class="kbd">P</span>/<span class="kbd">2</span> Paper &middot;
+          <span class="kbd">S</span>/<span class="kbd">3</span> Scissors &middot;
+          <span class="kbd">Space</span> Next Round
+        </footer>
+      </section>
+
+      <!-- ====================================================================
+           SCREEN 2: ACTIVE GAME ARENA
+           ==================================================================== -->
+      <section id="game-screen" class="screen game-screen" aria-labelledby="arena-heading" hidden>
+        <h1 id="arena-heading" class="sr-only">Rock Paper Scissors Game Arena</h1>
+
+        <!-- Top Utility Header -->
+        <header class="game-header">
+          <button type="button" id="home-btn" class="brand-home-btn" aria-label="Return to start screen">
+            <span class="brand-swatches" aria-hidden="true">
+              <span class="sw-r"></span>
+              <span class="sw-p"></span>
+              <span class="sw-s"></span>
+            </span>
+            <span class="brand-home-text">RPS Arcade</span>
+          </button>
+
+          <div class="diff-segment" role="radiogroup" aria-label="AI Difficulty">
+            <button type="button" class="diff-seg-btn js-diff-option" role="radio" data-diff="easy" aria-checked="false">Easy</button>
+            <button type="button" class="diff-seg-btn js-diff-option" role="radio" data-diff="medium" aria-checked="true">Medium</button>
+            <button type="button" class="diff-seg-btn js-diff-option" role="radio" data-diff="hard" aria-checked="false">Hard</button>
+          </div>
+
+          <div class="util-group">
+            <button type="button" class="btn-util js-open-rules" aria-label="View game rules and AI guide">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <circle cx="12" cy="12" r="9.5"/>
+                <path d="M9.4 9.3a2.7 2.7 0 0 1 5.2.9c0 1.8-2.6 2.2-2.6 3.9"/>
+                <circle cx="12" cy="17.3" r="0.7" fill="currentColor"/>
+              </svg>
+              <span class="util-label">Rules</span>
+            </button>
+            <button type="button" class="btn-util js-toggle-sound" aria-pressed="true" aria-label="Toggle sound effects">
+              <svg class="icon-sound-on" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/>
+                <path d="M15.5 8.5a5 5 0 0 1 0 7"/>
+                <path d="M19 5.5a9.5 9.5 0 0 1 0 13"/>
+              </svg>
+              <svg class="icon-sound-off" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/>
+                <line x1="22" y1="9" x2="16" y2="15"/>
+                <line x1="16" y1="9" x2="22" y2="15"/>
+              </svg>
+              <span class="util-label sound-label-on">Sound</span>
+              <span class="util-label sound-label-off">Muted</span>
+            </button>
+            <button type="button" id="reset-btn" class="btn-util btn-util--danger" aria-label="Reset score and match history">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M3 12a9 9 0 1 0 3-6.7L3 8"/>
+                <path d="M3 3v5h5"/>
+              </svg>
+              <span class="util-label">Reset</span>
+            </button>
+          </div>
+        </header>
+
+        <!-- Scoreboard -->
+        <section class="scoreboard" aria-label="Match scoreboard">
+          <div id="score-cell-player" class="score-cell score-cell--player">
+            <div class="score-meta">
+              <span class="score-label">
+                <span>You</span>
+                <span id="streak-pill" class="streak-pill" hidden>2&times;</span>
+              </span>
+              <span class="score-sub">Player</span>
+            </div>
+            <span id="score-player" class="score-value" aria-label="Player score">0</span>
+          </div>
+
+          <div id="score-cell-ties" class="score-cell score-cell--ties">
+            <span class="score-sub">Ties</span>
+            <span id="score-ties" class="score-value" aria-label="Tie rounds">0</span>
+            <span id="round-counter" class="score-sub">Round 0</span>
+          </div>
+
+          <div id="score-cell-ai" class="score-cell score-cell--ai">
+            <div class="score-meta">
+              <span class="score-label">AI</span>
+              <span id="ai-persona-label" class="score-sub score-sub--diff" data-diff="medium">Rival</span>
+            </div>
+            <span id="score-ai" class="score-value" aria-label="AI score">0</span>
+          </div>
+        </section>
+
+        <!-- Central Clash Arena -->
+        <section id="arena" class="arena" aria-label="Round battle stage">
+          <div id="toast-bar" class="toast-bar" role="status" aria-live="polite"></div>
+
+          <!-- Player Pedestal -->
+          <div class="duel-side duel-side--player">
+            <span class="side-tag"><span class="status-dot" aria-hidden="true"></span>Your Choice</span>
+            <div id="player-token" class="reveal-token" aria-label="Your revealed choice">
+              <div class="reveal-token-inner"></div>
+              <div class="spark-layer" aria-hidden="true"></div>
+            </div>
+          </div>
+
+          <!-- Center Status / Outcome -->
+          <div id="arena-center" class="arena-center" aria-live="polite" aria-atomic="true">
+            <div class="vs-badge" aria-hidden="true">VS</div>
+            <p class="ready-prompt">Ready to duel</p>
+            <p class="ready-sub">Choose Rock, Paper, or Scissors below to throw.</p>
+          </div>
+
+          <!-- AI Pedestal -->
+          <div id="ai-side" class="duel-side duel-side--ai" data-diff="medium">
+            <span class="side-tag"><span class="status-dot" aria-hidden="true"></span><span id="ai-side-label">AI &middot; Rival</span></span>
+            <div id="ai-token" class="reveal-token" aria-label="AI revealed choice">
+              <div class="reveal-token-inner"></div>
+              <div class="spark-layer" aria-hidden="true"></div>
+            </div>
+          </div>
+        </section>
+
+        <!-- Compact Round History Ribbon -->
+        <div class="history-bar" aria-label="Recent rounds">
+          <div id="history-chips" class="history-chips">
+            <span class="history-empty">No rounds thrown yet &mdash; make your opening move.</span>
+          </div>
+          <div id="history-stats" class="history-stats" aria-live="polite"></div>
+        </div>
+
+        <!-- Tactile Choice Cards Deck -->
+        <section class="deck-section" aria-labelledby="deck-label">
+          <div class="deck-header">
+            <p id="deck-label" class="section-eyebrow">Choose Your Move</p>
+            <span class="deck-hint">Keys: <span class="kbd">R</span> <span class="kbd">P</span> <span class="kbd">S</span> or <span class="kbd">1</span> <span class="kbd">2</span> <span class="kbd">3</span></span>
+          </div>
+
+          <div id="choice-deck" class="choice-deck" role="group" aria-labelledby="deck-label">
+            <!-- ROCK: Rugged Stone & Charcoal Gray -->
+            <button type="button" class="choice-card choice-card--rock js-choice" data-move="rock" aria-label="Choose Rock. Beats Scissors. Shortcut R or 1.">
+              <span class="choice-picked-tag" aria-hidden="true">Your Pick</span>
+              <span class="choice-surface" aria-hidden="true">
+                <svg class="stone-cracks" viewBox="0 0 240 180" fill="none" preserveAspectRatio="none">
+                  <path d="M0 44 L28 56 L42 48 L56 64" stroke="#111317" stroke-width="2.2" stroke-linecap="round"/>
+                  <path d="M0 45.5 L28 57.5 L42 49.5" stroke="#9aa4b4" stroke-width="1" opacity="0.5"/>
+                  <path d="M240 112 L206 102 L192 118 L174 114" stroke="#111317" stroke-width="2" stroke-linecap="round"/>
+                  <path d="M188 0 L176 22 L184 36" stroke="#111317" stroke-width="1.8" stroke-linecap="round"/>
+                  <circle cx="38" cy="144" r="2.2" fill="#14161a"/>
+                  <circle cx="204" cy="40" r="1.8" fill="#8b95a5"/>
+                  <circle cx="52" cy="28" r="1.5" fill="#14161a"/>
+                  <circle cx="212" cy="146" r="2.4" fill="#14161a"/>
+                </svg>
+              </span>
+              <span class="choice-key" aria-hidden="true">R &middot; 1</span>
+              <span class="choice-icon" data-art="rock" aria-hidden="true"></span>
+              <span class="choice-title">Rock</span>
+              <span class="choice-beats">Crushes Scissors</span>
+            </button>
+
+            <!-- PAPER: Clean Folded Paper & Warm Cream -->
+            <button type="button" class="choice-card choice-card--paper js-choice" data-move="paper" aria-label="Choose Paper. Beats Rock. Shortcut P or 2.">
+              <span class="choice-picked-tag" aria-hidden="true">Your Pick</span>
+              <span class="choice-surface" aria-hidden="true">
+                <span class="paper-accent-bar"></span>
+              </span>
+              <span class="choice-key" aria-hidden="true">P &middot; 2</span>
+              <span class="choice-icon" data-art="paper" aria-hidden="true"></span>
+              <span class="choice-title">Paper</span>
+              <span class="choice-beats">Wraps Rock</span>
+            </button>
+
+            <!-- SCISSORS: Bright Metallic & Sharp-Edged Accents -->
+            <button type="button" class="choice-card choice-card--scissors js-choice" data-move="scissors" aria-label="Choose Scissors. Beats Paper. Shortcut S or 3.">
+              <span class="choice-picked-tag" aria-hidden="true">Your Pick</span>
+              <span class="choice-surface" aria-hidden="true">
+                <span class="metal-rivets"><i></i><i></i></span>
+                <span class="metal-accent-bar"></span>
+              </span>
+              <span class="choice-key" aria-hidden="true">S &middot; 3</span>
+              <span class="choice-icon" data-art="scissors" aria-hidden="true"></span>
+              <span class="choice-title">Scissors</span>
+              <span class="choice-beats">Cuts Paper</span>
+            </button>
+          </div>
+        </section>
+      </section>
+    </main>
+  </div>
+
+  <!-- ========================================================================
+       RULES & AI FAIRNESS MODAL
+       ======================================================================== -->
+  <div id="rules-modal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="rules-modal-title" hidden>
+    <div class="modal-card">
+      <div class="modal-head">
+        <h2 id="rules-modal-title" class="modal-title">Rules &amp; AI Guide</h2>
+        <button type="button" id="close-rules-btn" class="btn-util" aria-label="Close rules dialog">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true">
+            <line x1="18" y1="6" x2="6" y2="18"/>
+            <line x1="6" y1="6" x2="18" y2="18"/>
+          </svg>
+        </button>
+      </div>
+
+      <div class="rules-diagram">
+        <div class="rule-tile">
+          <div data-art="rock" aria-hidden="true"></div>
+          <div>
+            <strong>Rock</strong>
+            <span>Crushes Scissors</span>
+          </div>
+        </div>
+        <div class="rule-tile">
+          <div data-art="paper" aria-hidden="true"></div>
+          <div>
+            <strong>Paper</strong>
+            <span>Wraps Rock</span>
+          </div>
+        </div>
+        <div class="rule-tile">
+          <div data-art="scissors" aria-hidden="true"></div>
+          <div>
+            <strong>Scissors</strong>
+            <span>Cuts Paper</span>
+          </div>
+        </div>
+      </div>
+
+      <div>
+        <p class="section-eyebrow" style="margin-bottom:8px;">AI Difficulty Levels</p>
+        <ul class="modal-list">
+          <li><strong class="tag-easy">Easy &middot; Rookie:</strong> Plays mostly uniform random moves with an occasional casual repeat.</li>
+          <li><strong class="tag-med">Medium &middot; Rival:</strong> Mixes random throws with simple reactions to streaks and winning moves, while still slipping up.</li>
+          <li><strong class="tag-hard">Hard &middot; Tactician:</strong> Combines sequence matching, transition tracking, and win-stay/lose-shift analysis &mdash; while keeping a fair random exploration rate so mixing your timing always pays off.</li>
+        </ul>
+      </div>
+
+      <div class="fair-play-note">
+        <strong>Fair Play Promise:</strong> The AI always locks in its throw strictly from your <em>past</em> rounds and never reads your current click.
+      </div>
+
+      <div class="shortcut-grid">
+        <span><span class="kbd">R</span>/<span class="kbd">1</span> Rock</span>
+        <span><span class="kbd">P</span>/<span class="kbd">2</span> Paper</span>
+        <span><span class="kbd">S</span>/<span class="kbd">3</span> Scissors</span>
+        <span><span class="kbd">Space</span> Next Round</span>
+        <span><span class="kbd">M</span> Sound</span>
+        <span><span class="kbd">Esc</span> Close</span>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (() => {
+      'use strict';
+
+      /* ======================================================================
+         1. GAME CONSTANTS & STANDARD RULES
+         ====================================================================== */
+      const MOVES = ['rock', 'paper', 'scissors'];
+
+      const MOVE_INFO = {
+        rock:     { name: 'Rock',     short: 'R', beats: 'scissors', verb: 'crushes' },
+        paper:    { name: 'Paper',    short: 'P', beats: 'rock',     verb: 'wraps' },
+        scissors: { name: 'Scissors', short: 'S', beats: 'paper',    verb: 'cuts' }
+      };
+
+      const DIFF_INFO = {
+        easy:   { label: 'Easy',   persona: 'Rookie' },
+        medium: { label: 'Medium', persona: 'Rival' },
+        hard:   { label: 'Hard',   persona: 'Tactician' }
+      };
+
+      const counterOf = (move) => {
+        if (move === 'rock') return 'paper';
+        if (move === 'paper') return 'scissors';
+        return 'rock';
+      };
+
+      const losesTo = (move) => MOVE_INFO[move].beats;
+
+      const judgeRound = (player, ai) => {
+        if (player === ai) return 'tie';
+        return MOVE_INFO[player].beats === ai ? 'win' : 'lose';
+      };
+
+      const randomMove = () => MOVES[Math.floor(Math.random() * 3)];
+
+      /* ======================================================================
+         2. CUSTOM MATERIAL SVG EMBLEMS (INLINE, ZERO EXTERNAL ASSETS)
+         ====================================================================== */
+      const SVG_ART = {
+        rock: `
+          <svg viewBox="0 0 96 96" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+            <defs>
+              <linearGradient id="rk-top" x1="16" y1="14" x2="72" y2="56" gradientUnits="userSpaceOnUse">
+                <stop offset="0%" stop-color="#a2acb9"/>
+                <stop offset="100%" stop-color="#5d6573"/>
+              </linearGradient>
+              <linearGradient id="rk-mid" x1="20" y1="30" x2="80" y2="82" gradientUnits="userSpaceOnUse">
+                <stop offset="0%" stop-color="#616977"/>
+                <stop offset="100%" stop-color="#2c313a"/>
+              </linearGradient>
+              <linearGradient id="rk-dark" x1="30" y1="54" x2="74" y2="86" gradientUnits="userSpaceOnUse">
+                <stop offset="0%" stop-color="#363b45"/>
+                <stop offset="100%" stop-color="#171a20"/>
+              </linearGradient>
+            </defs>
+            <!-- Soft ground shadow -->
+            <ellipse cx="48" cy="83" rx="31" ry="6.5" fill="rgba(0,0,0,0.38)"/>
+            <!-- Chiseled basalt monolith silhouette -->
+            <polygon points="15,58 19,32 39,14 66,17 82,38 78,65 59,79 27,76" fill="url(#rk-mid)" stroke="#121418" stroke-width="3.2" stroke-linejoin="round"/>
+            <!-- Sunlit upper-left chamfer facet -->
+            <polygon points="19,32 39,14 66,17 51,38 26,44" fill="url(#rk-top)"/>
+            <!-- Right mid bevel -->
+            <polygon points="66,17 82,38 78,65 56,56 51,38" fill="#464d59"/>
+            <!-- Lower shadowed undercut -->
+            <polygon points="15,58 26,44 56,56 78,65 59,79 27,76" fill="url(#rk-dark)"/>
+            <!-- Front knuckle/ridge plate -->
+            <polygon points="26,44 51,38 56,56 32,62" fill="#5b6370" stroke="#1e2229" stroke-width="1.4" stroke-linejoin="round"/>
+            <!-- Crisp ridge highlights -->
+            <polyline points="20,32 39,15.5 64,18.5" stroke="#d5dde8" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" opacity="0.72"/>
+            <line x1="27" y1="44" x2="50.5" y2="38.5" stroke="#b9c2cf" stroke-width="1.6" stroke-linecap="round" opacity="0.65"/>
+            <!-- Carved mineral crack with subtle warm amber spark seam -->
+            <polyline points="55,19 49,33 57,44 52,55" stroke="#121418" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
+            <polyline points="54.2,21 48.6,33 56.2,44 51.8,53" stroke="#f39c38" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round" opacity="0.92"/>
+            <polyline points="25,62 34,67 39,75" stroke="#121418" stroke-width="2" stroke-linecap="round"/>
+            <!-- Stone speckles -->
+            <circle cx="34" cy="29" r="2" fill="#2d323b" opacity="0.65"/>
+            <circle cx="67" cy="44" r="2.2" fill="#1e2228" opacity="0.7"/>
+            <circle cx="42" cy="51" r="1.6" fill="#cfd6e0" opacity="0.5"/>
+            <circle cx="62" cy="68" r="1.8" fill="#f39c38" opacity="0.65"/>
+          </svg>
+        `,
+        paper: `
+          <svg viewBox="0 0 96 96" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+            <defs>
+              <linearGradient id="pp-front" x1="20" y1="12" x2="74" y2="82" gradientUnits="userSpaceOnUse">
+                <stop offset="0%" stop-color="#ffffff"/>
+                <stop offset="65%" stop-color="#f5ecd9"/>
+                <stop offset="100%" stop-color="#e5d7bd"/>
+              </linearGradient>
+              <linearGradient id="pp-fold" x1="56" y1="14" x2="76" y2="34" gradientUnits="userSpaceOnUse">
+                <stop offset="0%" stop-color="#d2c1a3"/>
+                <stop offset="100%" stop-color="#f2e7d2"/>
+              </linearGradient>
+            </defs>
+            <!-- Soft shadow -->
+            <ellipse cx="48" cy="84" rx="28" ry="5.5" fill="rgba(50,38,20,0.2)"/>
+            <!-- Back offset sheet for tactile stacked depth -->
+            <g transform="rotate(-7 48 48)">
+              <rect x="20" y="16" width="50" height="63" rx="4" fill="#d8c8ab" stroke="#473c2b" stroke-width="2.4"/>
+            </g>
+            <!-- Primary crisp folded sheet -->
+            <g transform="rotate(3 49 48)">
+              <path d="M24 14 H58 L75 31 V76 C75 78.2 73.2 80 71 80 H24 C21.8 80 20 78.2 20 76 V18 C20 15.8 21.8 14 24 14 Z"
+                    fill="url(#pp-front)" stroke="#232830" stroke-width="2.8" stroke-linejoin="round"/>
+              <!-- Subtle origami center crease -->
+              <line x1="22" y1="49" x2="73" y2="49" stroke="#d0c0a3" stroke-width="1.3" stroke-dasharray="3 2.5"/>
+              <!-- Shadow cast beneath dog-ear flap -->
+              <polygon points="56,16 74,34 55,35" fill="rgba(35,40,48,0.16)"/>
+              <!-- Folded dog-ear corner flap -->
+              <polygon points="58,14 75,31 58,31" fill="url(#pp-fold)" stroke="#232830" stroke-width="2.4" stroke-linejoin="round"/>
+              <!-- Crisp drafting-ink lines & seal stamp -->
+              <rect x="30" y="25" width="18" height="5" rx="2" fill="#1f5ba6"/>
+              <line x1="30" y1="38" x2="64" y2="38" stroke="#1f5ba6" stroke-width="2.6" stroke-linecap="round" opacity="0.72"/>
+              <line x1="30" y1="57" x2="64" y2="57" stroke="#2c3a4d" stroke-width="2.4" stroke-linecap="round" opacity="0.5"/>
+              <line x1="30" y1="65" x2="54" y2="65" stroke="#2c3a4d" stroke-width="2.4" stroke-linecap="round" opacity="0.5"/>
+              <circle cx="61" cy="67" r="5" fill="none" stroke="#1f5ba6" stroke-width="2" opacity="0.75"/>
+              <circle cx="61" cy="67" r="1.8" fill="#1f5ba6" opacity="0.85"/>
+            </g>
+          </svg>
+        `,
+        scissors: `
+          <svg viewBox="0 0 96 96" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+            <defs>
+              <linearGradient id="sc-blade-top" x1="16" y1="16" x2="68" y2="62" gradientUnits="userSpaceOnUse">
+                <stop offset="0%" stop-color="#ffffff"/>
+                <stop offset="48%" stop-color="#dce5ef"/>
+                <stop offset="100%" stop-color="#8b9db0"/>
+              </linearGradient>
+              <linearGradient id="sc-blade-bot" x1="20" y1="62" x2="78" y2="20" gradientUnits="userSpaceOnUse">
+                <stop offset="0%" stop-color="#9cb0c4"/>
+                <stop offset="50%" stop-color="#627386"/>
+                <stop offset="100%" stop-color="#cfd9e3"/>
+              </linearGradient>
+              <linearGradient id="sc-handle" x1="0" y1="0" x2="1" y2="1">
+                <stop offset="0%" stop-color="#ff5e73"/>
+                <stop offset="60%" stop-color="#d9364c"/>
+                <stop offset="100%" stop-color="#971b2d"/>
+              </linearGradient>
+            </defs>
+            <!-- Soft ground shadow -->
+            <ellipse cx="49" cy="83" rx="28" ry="5.5" fill="rgba(12,18,26,0.24)"/>
+            <!-- Lower shear blade -->
+            <path d="M51 50 L20 22 C17 19 16 14 21 15 L59 42 Z" fill="url(#sc-blade-bot)" stroke="#151c26" stroke-width="2.6" stroke-linejoin="round"/>
+            <!-- Lower handle shank + crimson ring -->
+            <path d="M51 48 L67 60" stroke="#475569" stroke-width="5.5" stroke-linecap="round"/>
+            <circle cx="71" cy="66" r="12.5" fill="url(#sc-handle)" stroke="#151c26" stroke-width="2.6"/>
+            <circle cx="71" cy="66" r="6" fill="#d3dce6" stroke="#151c26" stroke-width="2"/>
+            <!-- Upper bright chrome blade -->
+            <path d="M45 50 L76 22 C79 19 80 14 75 15 L37 42 Z" fill="url(#sc-blade-top)" stroke="#151c26" stroke-width="2.6" stroke-linejoin="round"/>
+            <!-- Razor bevel gleam along upper blade -->
+            <line x1="46" y1="41" x2="73" y2="18.5" stroke="#ffffff" stroke-width="2.2" stroke-linecap="round"/>
+            <!-- Upper handle shank + crimson ring -->
+            <path d="M45 48 L29 60" stroke="#64748b" stroke-width="5.5" stroke-linecap="round"/>
+            <circle cx="25" cy="66" r="12.5" fill="url(#sc-handle)" stroke="#151c26" stroke-width="2.6"/>
+            <circle cx="25" cy="66" r="6" fill="#d3dce6" stroke="#151c26" stroke-width="2"/>
+            <!-- Highlight arcs on finger rings -->
+            <path d="M18 59 A 9 9 0 0 1 28 56.5" stroke="#ffb3be" stroke-width="1.8" stroke-linecap="round"/>
+            <path d="M64 59 A 9 9 0 0 1 74 56.5" stroke="#ffb3be" stroke-width="1.8" stroke-linecap="round"/>
+            <!-- Machined brass/steel pivot bolt -->
+            <circle cx="48" cy="45" r="5.6" fill="#f3f7fb" stroke="#151c26" stroke-width="2.4"/>
+            <line x1="45" y1="45" x2="51" y2="45" stroke="#334155" stroke-width="1.8" stroke-linecap="round"/>
+            <!-- Sharp glint star near blade cross -->
+            <path d="M48 14 L49.6 19.4 L55 21 L49.6 22.6 L48 28 L46.4 22.6 L41 21 L46.4 19.4 Z" fill="#ffffff" stroke="#d9364c" stroke-width="0.9"/>
+          </svg>
+        `,
+        fist: `
+          <svg viewBox="0 0 96 96" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+            <rect x="18" y="34" width="54" height="38" rx="14" fill="#d6dde6" stroke="#14181f" stroke-width="3.2"/>
+            <path d="M36 34 V26 C36 22 44 22 44 26 V34 M45 34 V24 C45 20 53 20 53 24 V34 M54 34 V26 C54 22 62 22 62 26 V34 M63 34 V29 C63 25.5 70 25.5 70 29 V42"
+                  fill="#eef3f8" stroke="#14181f" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+            <path d="M34 50 H60 C65 50 66 41 59 41 H40" fill="#c1ccd8" stroke="#14181f" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+            <rect x="8" y="42" width="14" height="24" rx="5" fill="#4f5866" stroke="#14181f" stroke-width="3"/>
+          </svg>
+        `,
+        readyPlayer: `
+          <svg viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <polygon points="32,7 55,20 55,44 32,57 9,44 9,20" stroke-dasharray="5 4"/>
+            <path d="M26.5 26a5.5 5.5 0 0 1 11 1.5c0 3.2-5.5 4.2-5.5 7.5"/>
+            <circle cx="32" cy="42" r="1.4" fill="currentColor"/>
+          </svg>
+        `,
+        readyAI: `
+          <svg viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <rect x="14" y="20" width="36" height="28" rx="7"/>
+            <line x1="32" y1="11" x2="32" y2="20"/>
+            <circle cx="32" cy="9" r="2.5"/>
+            <circle cx="25" cy="33" r="2.8" fill="currentColor"/>
+            <circle cx="39" cy="33" r="2.8" fill="currentColor"/>
+            <line x1="25" y1="41" x2="39" y2="41"/>
+          </svg>
+        `
+      };
+
+      /* Unique SVG gradient ID generator so display:none screens never break url(#id) fills */
+      let svgUid = 0;
+      const getArt = (key) => {
+        const raw = SVG_ART[key];
+        if (!raw) return '';
+        const uid = ++svgUid;
+        return raw
+          .replace(/id="([^"]+)"/g, (_, id) => `id="${id}-${uid}"`)
+          .replace(/url\(#([^)]+)\)/g, (_, id) => `url(#${id}-${uid})`);
+      };
+
+      /* Hydrate static SVG art containers */
+      const hydrateArt = () => {
+        document.querySelectorAll('[data-art]').forEach((el) => {
+          const key = el.getAttribute('data-art');
+          if (SVG_ART[key]) el.innerHTML = getArt(key);
+        });
+      };
+
+      /* ======================================================================
+         3. TACTILE WEB AUDIO FOLEY ENGINE (SYNTHESIZED, NO EXTERNAL AUDIO)
+         ====================================================================== */
+      class SoundEngine {
+        constructor() {
+          this.ctx = null;
+          this.enabled = true;
+        }
+
+        ensureCtx() {
+          if (!this.enabled) return null;
+          const AC = window.AudioContext || window.webkitAudioContext;
+          if (!AC) return null;
+          if (!this.ctx) this.ctx = new AC();
+          if (this.ctx.state === 'suspended') {
+            this.ctx.resume().catch(() => {});
+          }
+          return this.ctx;
+        }
+
+        noiseBuffer(ctx, duration) {
+          const len = Math.max(1, Math.floor(ctx.sampleRate * duration));
+          const buf = ctx.createBuffer(1, len, ctx.sampleRate);
+          const data = buf.getChannelData(0);
+          for (let i = 0; i < len; i++) {
+            data[i] = Math.random() * 2 - 1;
+          }
+          return buf;
+        }
+
+        playClick() {
+          const ctx = this.ensureCtx();
+          if (!ctx) return;
+          const now = ctx.currentTime;
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = 'triangle';
+          osc.frequency.setValueAtTime(520, now);
+          osc.frequency.exponentialRampToValueAtTime(260, now + 0.045);
+          gain.gain.setValueAtTime(0.08, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.045);
+          osc.connect(gain).connect(ctx.destination);
+          osc.start(now);
+          osc.stop(now + 0.05);
+        }
+
+        playMaterial(move) {
+          const ctx = this.ensureCtx();
+          if (!ctx) return;
+          const now = ctx.currentTime;
+
+          if (move === 'rock') {
+            // Deep basalt stone thud + subtle grit
+            const osc = ctx.createOscillator();
+            const gain = ctx.createGain();
+            osc.type = 'sine';
+            osc.frequency.setValueAtTime(145, now);
+            osc.frequency.exponentialRampToValueAtTime(48, now + 0.14);
+            gain.gain.setValueAtTime(0.24, now);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.15);
+            osc.connect(gain).connect(ctx.destination);
+            osc.start(now);
+            osc.stop(now + 0.16);
+
+            const noise = ctx.createBufferSource();
+            noise.buffer = this.noiseBuffer(ctx, 0.06);
+            const filter = ctx.createBiquadFilter();
+            filter.type = 'lowpass';
+            filter.frequency.value = 620;
+            const nGain = ctx.createGain();
+            nGain.gain.setValueAtTime(0.09, now);
+            nGain.gain.exponentialRampToValueAtTime(0.001, now + 0.06);
+            noise.connect(filter).connect(nGain).connect(ctx.destination);
+            noise.start(now);
+          } else if (move === 'paper') {
+            // Crisp folded-paper snap & rustle
+            const noise = ctx.createBufferSource();
+            noise.buffer = this.noiseBuffer(ctx, 0.13);
+            const filter = ctx.createBiquadFilter();
+            filter.type = 'bandpass';
+            filter.frequency.setValueAtTime(1800, now);
+            filter.frequency.exponentialRampToValueAtTime(3100, now + 0.08);
+            filter.Q.value = 1.6;
+            const gain = ctx.createGain();
+            gain.gain.setValueAtTime(0.01, now);
+            gain.gain.linearRampToValueAtTime(0.18, now + 0.018);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.12);
+            noise.connect(filter).connect(gain).connect(ctx.destination);
+            noise.start(now);
+          } else {
+            // Bright metallic shear snip
+            [1480, 2240].forEach((freq, i) => {
+              const osc = ctx.createOscillator();
+              const gain = ctx.createGain();
+              osc.type = i === 0 ? 'triangle' : 'sine';
+              osc.frequency.setValueAtTime(freq, now);
+              osc.frequency.exponentialRampToValueAtTime(freq * 1.18, now + 0.075);
+              gain.gain.setValueAtTime(0.07, now);
+              gain.gain.exponentialRampToValueAtTime(0.001, now + 0.095);
+              osc.connect(gain).connect(ctx.destination);
+              osc.start(now);
+              osc.stop(now + 0.1);
+            });
+          }
+        }
+
+        playBeat(step) {
+          const ctx = this.ensureCtx();
+          if (!ctx) return;
+          const now = ctx.currentTime;
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(220 + step * 55, now);
+          osc.frequency.exponentialRampToValueAtTime(120, now + 0.055);
+          gain.gain.setValueAtTime(0.07, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.06);
+          osc.connect(gain).connect(ctx.destination);
+          osc.start(now);
+          osc.stop(now + 0.065);
+        }
+
+        playOutcome(outcome) {
+          const ctx = this.ensureCtx();
+          if (!ctx) return;
+          const now = ctx.currentTime;
+
+          if (outcome === 'win') {
+            [523.25, 659.25, 783.99].forEach((freq, i) => {
+              const t = now + i * 0.065;
+              const osc = ctx.createOscillator();
+              const gain = ctx.createGain();
+              osc.type = 'triangle';
+              osc.frequency.setValueAtTime(freq, t);
+              gain.gain.setValueAtTime(0.11, t);
+              gain.gain.exponentialRampToValueAtTime(0.001, t + 0.24);
+              osc.connect(gain).connect(ctx.destination);
+              osc.start(t);
+              osc.stop(t + 0.25);
+            });
+          } else if (outcome === 'lose') {
+            [330, 246.94].forEach((freq, i) => {
+              const t = now + i * 0.09;
+              const osc = ctx.createOscillator();
+              const gain = ctx.createGain();
+              osc.type = 'triangle';
+              osc.frequency.setValueAtTime(freq, t);
+              osc.frequency.exponentialRampToValueAtTime(freq * 0.94, t + 0.19);
+              gain.gain.setValueAtTime(0.1, t);
+              gain.gain.exponentialRampToValueAtTime(0.001, t + 0.2);
+              osc.connect(gain).connect(ctx.destination);
+              osc.start(t);
+              osc.stop(t + 0.21);
+            });
+          } else {
+            [440, 440].forEach((freq, i) => {
+              const t = now + i * 0.085;
+              const osc = ctx.createOscillator();
+              const gain = ctx.createGain();
+              osc.type = 'sine';
+              osc.frequency.setValueAtTime(freq, t);
+              gain.gain.setValueAtTime(0.08, t);
+              gain.gain.exponentialRampToValueAtTime(0.001, t + 0.11);
+              osc.connect(gain).connect(ctx.destination);
+              osc.start(t);
+              osc.stop(t + 0.12);
+            });
+          }
+        }
+      }
+
+      const sound = new SoundEngine();
+
+      /* ======================================================================
+         4. FAIR MULTI-LEVEL AI ENGINE (READS PAST ROUNDS ONLY)
+         ====================================================================== */
+      const shiftMove = (move, delta) => {
+        const idx = MOVES.indexOf(move);
+        return MOVES[(idx + delta + 3) % 3];
+      };
+
+      const shiftBetween = (from, to) => {
+        return (MOVES.indexOf(to) - MOVES.indexOf(from) + 3) % 3;
+      };
+
+      const normalizeScores = (obj) => {
+        const sum = obj.rock + obj.paper + obj.scissors;
+        if (sum <= 0) return { rock: 1 / 3, paper: 1 / 3, scissors: 1 / 3 };
+        return { rock: obj.rock / sum, paper: obj.paper / sum, scissors: obj.scissors / sum };
+      };
+
+      const topMoveOf = (dist) => {
+        const entries = MOVES.map((m) => [m, dist[m]]).sort((a, b) => b[1] - a[1]);
+        return { move: entries[0][0], prob: entries[0][1], margin: entries[0][1] - entries[1][1] };
+      };
+
+      const predictFromSlice = (past) => {
+        const n = past.length;
+        // 1) Recency-weighted frequency
+        const freq = { rock: 0, paper: 0, scissors: 0 };
+        for (let i = 0; i < n; i++) {
+          const w = Math.pow(0.86, n - 1 - i);
+          freq[past[i].player] += w;
+        }
+
+        // 2) First-order Markov transition (prev player move -> next player move)
+        const markov = { rock: 0, paper: 0, scissors: 0 };
+        if (n >= 2) {
+          const lastP = past[n - 1].player;
+          for (let i = 1; i < n; i++) {
+            if (past[i - 1].player === lastP) {
+              const w = Math.pow(0.88, n - 1 - i);
+              markov[past[i].player] += w;
+            }
+          }
+        }
+
+        // 3) Second-order Bigram sequence (prev 2 player moves -> next player move)
+        const bigram = { rock: 0, paper: 0, scissors: 0 };
+        if (n >= 3) {
+          const p1 = past[n - 2].player;
+          const p2 = past[n - 1].player;
+          for (let i = 2; i < n; i++) {
+            if (past[i - 2].player === p1 && past[i - 1].player === p2) {
+              const w = Math.pow(0.9, n - 1 - i);
+              bigram[past[i].player] += w;
+            }
+          }
+        }
+
+        // 4) Outcome-conditioned shift (Win-Stay / Lose-Shift tendency)
+        const wsls = { rock: 0, paper: 0, scissors: 0 };
+        if (n >= 1) {
+          const last = past[n - 1];
+          // Light human prior before enough samples exist
+          if (last.outcome === 'win') {
+            wsls[last.player] += 0.45; // win-stay prior
+          } else if (last.outcome === 'lose') {
+            wsls[counterOf(last.ai)] += 0.4; // lose-shift prior
+          }
+          for (let i = 1; i < n; i++) {
+            if (past[i - 1].outcome === last.outcome) {
+              const delta = shiftBetween(past[i - 1].player, past[i].player);
+              const predicted = shiftMove(last.player, delta);
+              const w = Math.pow(0.87, n - 1 - i);
+              wsls[predicted] += w;
+            }
+          }
+        }
+
+        return {
+          freq:   { dist: normalizeScores(freq),   hasData: n >= 2 },
+          markov: { dist: normalizeScores(markov), hasData: (markov.rock + markov.paper + markov.scissors) > 0 },
+          bigram: { dist: normalizeScores(bigram), hasData: (bigram.rock + bigram.paper + bigram.scissors) > 0 },
+          wsls:   { dist: normalizeScores(wsls),   hasData: n >= 1 }
+        };
+      };
+
+      const pickAIMove = (difficulty, history) => {
+        const n = history.length;
+
+        /* --- EASY: Rookie (mostly random, slight casual habit) --- */
+        if (difficulty === 'easy') {
+          if (n >= 1 && Math.random() < 0.12) {
+            return { move: history[n - 1].ai, strategy: 'rookie_repeat', predicted: null };
+          }
+          return { move: randomMove(), strategy: 'random', predicted: null };
+        }
+
+        /* --- MEDIUM: Rival (sometimes reacts, still makes mistakes) --- */
+        if (difficulty === 'medium') {
+          if (n === 0) return { move: randomMove(), strategy: 'random', predicted: null };
+
+          const roll = Math.random();
+          // ~45% pure random
+          if (roll < 0.45) {
+            return { move: randomMove(), strategy: 'random', predicted: null };
+          }
+          // ~15% human-like mistake (mirrors or under-counters last move)
+          if (roll < 0.60) {
+            const lastP = history[n - 1].player;
+            const slip = Math.random() < 0.5 ? losesTo(lastP) : lastP;
+            return { move: slip, strategy: 'rival_slip', predicted: null };
+          }
+          // ~40% reactive heuristic
+          const last = history[n - 1];
+          if (n >= 2 && history[n - 2].player === last.player) {
+            return { move: counterOf(last.player), strategy: 'streak_read', predicted: last.player };
+          }
+          if (last.outcome === 'win') {
+            return { move: counterOf(last.player), strategy: 'win_stay', predicted: last.player };
+          }
+          // Recent frequency (last 5 rounds)
+          const recent = history.slice(-5);
+          const counts = { rock: 0, paper: 0, scissors: 0 };
+          recent.forEach((r) => { counts[r.player] += 1; });
+          const fav = topMoveOf(normalizeScores(counts));
+          if (fav.margin > 0.08) {
+            return { move: counterOf(fav.move), strategy: 'freq_read', predicted: fav.move };
+          }
+          return { move: randomMove(), strategy: 'random', predicted: null };
+        }
+
+        /* --- HARD: Tactician (adaptive ensemble + fair exploration rate) --- */
+        if (n === 0) return { move: randomMove(), strategy: 'random', predicted: null };
+
+        if (n === 1) {
+          if (Math.random() < 0.65) {
+            return { move: randomMove(), strategy: 'random', predicted: null };
+          }
+          const last = history[0];
+          const guess = last.outcome === 'win' ? last.player : counterOf(last.ai);
+          return { move: counterOf(guess), strategy: 'wsls_read', predicted: guess };
+        }
+
+        // Fair winnability floor: 26% pure exploration so it stays exciting & beatable
+        if (Math.random() < 0.26) {
+          return { move: randomMove(), strategy: 'tactician_mix', predicted: null };
+        }
+
+        // Back-test predictor accuracy over recent history to adapt weights
+        const weights = { freq: 0.7, markov: 1.0, bigram: 1.35, wsls: 1.0 };
+        const start = Math.max(1, n - 14);
+        for (let t = start; t < n; t++) {
+          const slice = history.slice(0, t);
+          const actual = history[t].player;
+          const preds = predictFromSlice(slice);
+          const decay = Math.pow(0.86, n - 1 - t);
+          for (const key of Object.keys(weights)) {
+            if (preds[key].hasData) {
+              const best = topMoveOf(preds[key].dist);
+              if (best.move === actual && best.margin > 0.05) {
+                weights[key] += 0.65 * decay;
+              } else if (best.margin > 0.15) {
+                weights[key] = Math.max(0.25, weights[key] - 0.2 * decay);
+              }
+            }
+          }
+        }
+
+        const currentPreds = predictFromSlice(history);
+        const combined = { rock: 0, paper: 0, scissors: 0 };
+        let dominantKey = 'freq';
+        let dominantScore = -1;
+
+        for (const key of Object.keys(weights)) {
+          const p = currentPreds[key];
+          if (!p.hasData) continue;
+          const info = topMoveOf(p.dist);
+          const contribution = weights[key] * (0.4 + info.margin);
+          if (contribution > dominantScore && info.margin > 0.07) {
+            dominantScore = contribution;
+            dominantKey = key;
+          }
+          MOVES.forEach((m) => {
+            combined[m] += p.dist[m] * weights[key];
+          });
+        }
+
+        const finalDist = normalizeScores(combined);
+        const top = topMoveOf(finalDist);
+
+        // If player is genuinely mixing well (flat distribution), throw randomly
+        if (top.margin < 0.065) {
+          return { move: randomMove(), strategy: 'player_unpredictable', predicted: null };
+        }
+
+        // Counter streak explicitly if 3+ same moves
+        if (n >= 2 && history[n - 1].player === history[n - 2].player && top.move === history[n - 1].player) {
+          return { move: counterOf(top.move), strategy: 'streak_read', predicted: top.move };
+        }
+
+        const stratMap = {
+          bigram: 'sequence_read',
+          markov: 'pattern_read',
+          wsls:   'wsls_read',
+          freq:   'freq_read'
+        };
+        return {
+          move: counterOf(top.move),
+          strategy: stratMap[dominantKey] || 'pattern_read',
+          predicted: top.move
+        };
+      };
+
+      const buildFeedback = (outcome, playerMove, aiMove, aiDecision, streak, difficulty) => {
+        const pName = MOVE_INFO[playerMove].name;
+        const aName = MOVE_INFO[aiMove].name;
+        const persona = DIFF_INFO[difficulty].persona;
+        const predName = aiDecision.predicted ? MOVE_INFO[aiDecision.predicted].name : null;
+
+        if (outcome === 'tie') {
+          if (aiDecision.strategy === 'player_unpredictable') {
+            return `Great mix-up — both sides landed on ${pName}. Throw again!`;
+          }
+          return `Same wavelength on ${pName}. Switch tempo or double down!`;
+        }
+
+        if (outcome === 'win') {
+          if (streak >= 3) {
+            return `${streak} in a row! You have the ${persona} on the ropes.`;
+          }
+          if (predName && predName !== playerMove) {
+            return `Clean fake-out! ${persona} expected ${predName} and got caught.`;
+          }
+          if (aiDecision.strategy === 'rival_slip') {
+            return `You punished a sloppy read from the ${persona}.`;
+          }
+          if (aiDecision.strategy === 'player_unpredictable') {
+            return `Your unpredictable mix-ups kept the ${persona} guessing.`;
+          }
+          if (difficulty === 'easy') {
+            return `Nice round! Feeling confident? Try Medium or Hard anytime.`;
+          }
+          return `Sharp throw! Keep varying your rhythm to stay ahead.`;
+        }
+
+        // Loss feedback (helpful & actionable)
+        if (aiDecision.strategy === 'streak_read') {
+          return `${persona} spotted your ${pName} repeat — try switching it up.`;
+        }
+        if (aiDecision.strategy === 'sequence_read') {
+          return `Sequence read! ${persona} remembered your follow-up and picked ${aName}.`;
+        }
+        if (aiDecision.strategy === 'pattern_read') {
+          return `${persona} tracked your transition habit into ${pName}. Break the loop!`;
+        }
+        if (aiDecision.strategy === 'wsls_read' || aiDecision.strategy === 'win_stay') {
+          return `${persona} predicted your post-round shift to ${pName}.`;
+        }
+        if (aiDecision.strategy === 'freq_read') {
+          return `You've favored ${pName} recently — ${persona} countered it with ${aName}.`;
+        }
+        return `Close clash! Shake off ${aName} and take the next round.`;
+      };
+
+      /* ======================================================================
+         5. STATE MANAGEMENT & SAFE STORAGE
+         ====================================================================== */
+      const readPref = (key, fallback) => {
+        try {
+          const val = window.localStorage.getItem(key);
+          return val !== null ? val : fallback;
+        } catch {
+          return fallback;
+        }
+      };
+      const writePref = (key, val) => {
+        try {
+          window.localStorage.setItem(key, val);
+        } catch {
+          /* Ignore storage limits in sandboxed iframe */
+        }
+      };
+
+      const savedDiff = readPref('rps_difficulty', 'medium');
+      const state = {
+        screen: 'start', // 'start' | 'game'
+        difficulty: DIFF_INFO[savedDiff] ? savedDiff : 'medium',
+        phase: 'ready',  // 'ready' | 'revealing' | 'result'
+        scores: { player: 0, ai: 0, ties: 0 },
+        streak: 0,
+        bestStreak: 0,
+        history: [],
+        lastMove: null,
+        soundEnabled: readPref('rps_sound', 'on') !== 'off',
+        timers: [],
+        toastTimer: null,
+        lastFocusBeforeModal: null
+      };
+
+      sound.enabled = state.soundEnabled;
+
+      const prefersReducedMotion = () =>
+        window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+      /* ======================================================================
+         6. DOM REFERENCES
+         ====================================================================== */
+      const dom = {
+        startScreen:     document.getElementById('start-screen'),
+        gameScreen:      document.getElementById('game-screen'),
+        startPlayBtn:    document.getElementById('start-play-btn'),
+        homeBtn:         document.getElementById('home-btn'),
+        resetBtn:        document.getElementById('reset-btn'),
+        diffOptions:     document.querySelectorAll('.js-diff-option'),
+        soundButtons:    document.querySelectorAll('.js-toggle-sound'),
+        openRulesBtns:   document.querySelectorAll('.js-open-rules'),
+        rulesModal:      document.getElementById('rules-modal'),
+        closeRulesBtn:   document.getElementById('close-rules-btn'),
+        scorePlayer:     document.getElementById('score-player'),
+        scoreAI:         document.getElementById('score-ai'),
+        scoreTies:       document.getElementById('score-ties'),
+        roundCounter:    document.getElementById('round-counter'),
+        streakPill:      document.getElementById('streak-pill'),
+        scoreCellPlayer: document.getElementById('score-cell-player'),
+        scoreCellAI:     document.getElementById('score-cell-ai'),
+        scoreCellTies:   document.getElementById('score-cell-ties'),
+        aiPersonaLabel:  document.getElementById('ai-persona-label'),
+        aiSide:          document.getElementById('ai-side'),
+        aiSideLabel:     document.getElementById('ai-side-label'),
+        arena:           document.getElementById('arena'),
+        arenaCenter:     document.getElementById('arena-center'),
+        playerToken:     document.getElementById('player-token'),
+        aiToken:         document.getElementById('ai-token'),
+        toastBar:        document.getElementById('toast-bar'),
+        historyChips:    document.getElementById('history-chips'),
+        historyStats:    document.getElementById('history-stats'),
+        deckLabel:       document.getElementById('deck-label'),
+        choiceDeck:      document.getElementById('choice-deck'),
+        choiceBtns:      document.querySelectorAll('.js-choice')
+      };
+
+      /* ======================================================================
+         7. RENDER HELPERS & ANIMATION
+         ====================================================================== */
+      const clearRoundTimers = () => {
+        state.timers.forEach((id) => clearTimeout(id));
+        state.timers = [];
+      };
+
+      const showToast = (msg) => {
+        clearTimeout(state.toastTimer);
+        dom.toastBar.textContent = msg;
+        dom.toastBar.classList.add('visible');
+        state.toastTimer = setTimeout(() => {
+          dom.toastBar.classList.remove('visible');
+        }, 1900);
+      };
+
+      const syncSoundUI = () => {
+        dom.soundButtons.forEach((btn) => {
+          btn.setAttribute('aria-pressed', String(state.soundEnabled));
+          btn.setAttribute('aria-label', state.soundEnabled ? 'Mute sound effects' : 'Unmute sound effects');
+        });
+      };
+
+      const syncDifficultyUI = () => {
+        const info = DIFF_INFO[state.difficulty];
+        dom.diffOptions.forEach((btn) => {
+          const isActive = btn.dataset.diff === state.difficulty;
+          btn.setAttribute('aria-checked', String(isActive));
+          btn.setAttribute('tabindex', isActive ? '0' : '-1');
+        });
+        dom.aiPersonaLabel.textContent = info.persona;
+        dom.aiPersonaLabel.dataset.diff = state.difficulty;
+        dom.aiSide.dataset.diff = state.difficulty;
+        dom.aiSideLabel.innerHTML = `AI &middot; ${info.persona}`;
+      };
+
+      const renderScoreboard = (changedOutcome = null) => {
+        dom.scorePlayer.textContent = String(state.scores.player);
+        dom.scoreAI.textContent = String(state.scores.ai);
+        dom.scoreTies.textContent = String(state.scores.ties);
+        const total = state.history.length;
+        dom.roundCounter.textContent = total === 1 ? 'Round 1' : `Round ${total}`;
+
+        if (state.streak >= 2) {
+          dom.streakPill.hidden = false;
+          dom.streakPill.innerHTML = `${state.streak}&times; Streak`;
+        } else {
+          dom.streakPill.hidden = true;
+        }
+
+        // Trigger bump & subtle flash
+        const pulse = (valEl, cellEl, cls) => {
+          valEl.classList.remove('bump');
+          cellEl.classList.remove(cls);
+          void valEl.offsetWidth;
+          valEl.classList.add('bump');
+          cellEl.classList.add(cls);
+        };
+        if (changedOutcome === 'win') pulse(dom.scorePlayer, dom.scoreCellPlayer, 'flash-win');
+        if (changedOutcome === 'lose') pulse(dom.scoreAI, dom.scoreCellAI, 'flash-lose');
+        if (changedOutcome === 'tie') pulse(dom.scoreTies, dom.scoreCellTies, 'flash-tie');
+      };
+
+      const renderHistory = () => {
+        const total = state.history.length;
+        if (total === 0) {
+          dom.historyChips.innerHTML = '<span class="history-empty">No rounds thrown yet &mdash; make your opening move.</span>';
+          dom.historyStats.textContent = '';
+          return;
+        }
+
+        const recent = state.history.slice(-8).reverse();
+        dom.historyChips.innerHTML = recent.map((item) => {
+          const tag = item.outcome === 'win' ? 'W' : item.outcome === 'lose' ? 'L' : 'T';
+          const pS = MOVE_INFO[item.player].short;
+          const aS = MOVE_INFO[item.ai].short;
+          const title = `Round ${item.round}: You threw ${MOVE_INFO[item.player].name}, AI threw ${MOVE_INFO[item.ai].name} (${item.outcome})`;
+          return `<span class="history-chip history-chip--${item.outcome}" title="${title}">#${item.round} ${pS}&thinsp;v&thinsp;${aS} &middot; ${tag}</span>`;
+        }).join('');
+
+        const winRate = Math.round((state.scores.player / total) * 100);
+        dom.historyStats.textContent = `Win rate ${winRate}%`;
+      };
+
+      const setTokenIdle = (tokenEl, who) => {
+        tokenEl.className = 'reveal-token';
+        const inner = tokenEl.querySelector('.reveal-token-inner');
+        const sparks = tokenEl.querySelector('.spark-layer');
+        sparks.innerHTML = '';
+        if (who === 'player') {
+          inner.innerHTML = `<div class="token-placeholder">${getArt('readyPlayer')}<span>Waiting</span></div>`;
+          tokenEl.setAttribute('aria-label', 'Your choice: waiting for move');
+        } else {
+          inner.innerHTML = `<div class="token-placeholder">${getArt('readyAI')}<span>Ready</span></div>`;
+          tokenEl.setAttribute('aria-label', 'AI choice: ready');
+        }
+      };
+
+      const setTokenShaking = (tokenEl, who) => {
+        tokenEl.className = 'reveal-token is-shaking';
+        const inner = tokenEl.querySelector('.reveal-token-inner');
+        tokenEl.querySelector('.spark-layer').innerHTML = '';
+        inner.innerHTML = `
+          <div class="token-art">${getArt('fist')}</div>
+          <span class="token-label" style="color:var(--text-muted);font-size:0.75rem;">${who === 'player' ? 'Throwing...' : 'Locked In'}</span>
+        `;
+      };
+
+      const spawnSparks = (tokenEl, move) => {
+        if (prefersReducedMotion()) return;
+        const layer = tokenEl.querySelector('.spark-layer');
+        layer.innerHTML = '';
+        const count = 8;
+        for (let i = 0; i < count; i++) {
+          const angle = (Math.PI * 2 * i) / count + (Math.random() * 0.35 - 0.17);
+          const dist = 76 + Math.random() * 34;
+          const tx = Math.round(Math.cos(angle) * dist);
+          const ty = Math.round(Math.sin(angle) * dist);
+          const rot = Math.round((angle * 180) / Math.PI);
+          const el = document.createElement('span');
+          el.className = `spark spark--${move}`;
+          el.style.setProperty('--tx', `${tx}px`);
+          el.style.setProperty('--ty', `${ty}px`);
+          el.style.setProperty('--r', `${rot}deg`);
+          layer.appendChild(el);
+        }
+      };
+
+      const setTokenRevealed = (tokenEl, move, status, who) => {
+        const info = MOVE_INFO[move];
+        tokenEl.className = `reveal-token mat-${move} pop-in`;
+        if (status === 'winner') tokenEl.classList.add('is-winner');
+        if (status === 'loser') tokenEl.classList.add('is-loser');
+        if (status === 'tie') tokenEl.classList.add('is-tie');
+
+        const inner = tokenEl.querySelector('.reveal-token-inner');
+        inner.innerHTML = `
+          <div class="token-art">${getArt(move)}</div>
+          <span class="token-label">${info.name}</span>
+        `;
+        const prefix = who === 'player' ? 'You chose' : 'AI chose';
+        const suffix = status === 'winner' ? ', round winner' : status === 'tie' ? ', tie' : '';
+        tokenEl.setAttribute('aria-label', `${prefix} ${info.name}${suffix}`);
+
+        if (status === 'winner') {
+          spawnSparks(tokenEl, move);
+        }
+      };
+
+      const setDeckState = ({ busy, selectedMove }) => {
+        dom.choiceDeck.classList.toggle('is-busy', busy);
+        dom.choiceBtns.forEach((btn) => {
+          btn.disabled = busy;
+          btn.classList.toggle('is-selected', btn.dataset.move === selectedMove);
+        });
+      };
+
+      const resetArenaToReady = (focusFirstChoice = false) => {
+        clearRoundTimers();
+        state.phase = 'ready';
+        state.lastMove = null;
+        delete dom.arena.dataset.outcome;
+        setTokenIdle(dom.playerToken, 'player');
+        setTokenIdle(dom.aiToken, 'ai');
+        setDeckState({ busy: false, selectedMove: null });
+        dom.deckLabel.textContent = 'Choose Your Move';
+        dom.arenaCenter.innerHTML = `
+          <div class="vs-badge" aria-hidden="true">VS</div>
+          <p class="ready-prompt">${state.history.length === 0 ? 'Ready to duel' : 'Next round ready'}</p>
+          <p class="ready-sub">Choose Rock, Paper, or Scissors below to throw.</p>
+        `;
+        if (focusFirstChoice) {
+          dom.choiceBtns[0].focus();
+        }
+      };
+
+      /* ======================================================================
+         8. CORE ROUND FLOW
+         ====================================================================== */
+      const playRound = (playerMove) => {
+        if (state.phase === 'revealing') return;
+        if (!MOVE_INFO[playerMove]) return;
+
+        clearRoundTimers();
+        state.phase = 'revealing';
+        state.lastMove = playerMove;
+        delete dom.arena.dataset.outcome;
+
+        // 1. Fair AI commits its move strictly from past history BEFORE seeing playerMove
+        const aiDecision = pickAIMove(state.difficulty, state.history);
+        const aiMove = aiDecision.move;
+
+        // 2. Material click foley & highlight selected card
+        sound.playMaterial(playerMove);
+        setDeckState({ busy: true, selectedMove: playerMove });
+        dom.deckLabel.textContent = 'Revealing Throw...';
+
+        const finishReveal = () => {
+          const outcome = judgeRound(playerMove, aiMove);
+          const roundNum = state.history.length + 1;
+
+          // Update scores & streak
+          if (outcome === 'win') {
+            state.scores.player += 1;
+            state.streak += 1;
+            if (state.streak > state.bestStreak) state.bestStreak = state.streak;
+          } else if (outcome === 'lose') {
+            state.scores.ai += 1;
+            state.streak = 0;
+          } else {
+            state.scores.ties += 1;
+          }
+
+          state.history.push({
+            round: roundNum,
+            player: playerMove,
+            ai: aiMove,
+            outcome,
+            difficulty: state.difficulty
+          });
+
+          state.phase = 'result';
+          dom.arena.dataset.outcome = outcome;
+
+          // Reveal pedestals
+          const pStatus = outcome === 'win' ? 'winner' : outcome === 'lose' ? 'loser' : 'tie';
+          const aStatus = outcome === 'lose' ? 'winner' : outcome === 'win' ? 'loser' : 'tie';
+          setTokenRevealed(dom.playerToken, playerMove, pStatus, 'player');
+          setTokenRevealed(dom.aiToken, aiMove, aStatus, 'ai');
+
+          // Outcome copy & helpful rule + tactical feedback
+          const headline = outcome === 'win' ? 'You Win!' : outcome === 'lose' ? 'AI Wins' : "It's a Tie!";
+          let ruleLine = `Both chose ${MOVE_INFO[playerMove].name}`;
+          if (outcome === 'win') {
+            ruleLine = `${MOVE_INFO[playerMove].name} ${MOVE_INFO[playerMove].verb} ${MOVE_INFO[aiMove].name}`;
+          } else if (outcome === 'lose') {
+            ruleLine = `${MOVE_INFO[aiMove].name} ${MOVE_INFO[aiMove].verb} ${MOVE_INFO[playerMove].name}`;
+          }
+          const tip = buildFeedback(outcome, playerMove, aiMove, aiDecision, state.streak, state.difficulty);
+
+          dom.arenaCenter.innerHTML = `
+            <div class="result-banner">
+              <span class="outcome-pill outcome-pill--${outcome}">${headline}</span>
+              <p class="rule-callout">${ruleLine}</p>
+              <p class="feedback-tip">${tip}</p>
+              <button type="button" id="next-round-btn" class="btn-next-round">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <polygon points="5 3 19 12 5 21 5 3" fill="currentColor"/>
+                </svg>
+                <span>Play Another Round</span>
+              </button>
+            </div>
+          `;
+
+          const nextBtn = document.getElementById('next-round-btn');
+          nextBtn.addEventListener('click', () => {
+            sound.playClick();
+            resetArenaToReady(true);
+          });
+
+          sound.playOutcome(outcome);
+          renderScoreboard(outcome);
+          renderHistory();
+          setDeckState({ busy: false, selectedMove: playerMove });
+          dom.deckLabel.textContent = 'Pick Again for Another Round';
+        };
+
+        // Brief choice-reveal animation (instant for prefers-reduced-motion)
+        if (prefersReducedMotion()) {
+          finishReveal();
+          return;
+        }
+
+        setTokenShaking(dom.playerToken, 'player');
+        setTokenShaking(dom.aiToken, 'ai');
+
+        const beats = ['Rock...', 'Paper...', 'Scissors!'];
+        const beatStepMs = 195;
+
+        beats.forEach((word, i) => {
+          const id = setTimeout(() => {
+            dom.arenaCenter.innerHTML = `<span class="countdown-word">${word}</span>`;
+            if (i > 0) sound.playBeat(i);
+          }, i * beatStepMs);
+          state.timers.push(id);
+        });
+
+        const revealId = setTimeout(finishReveal, beats.length * beatStepMs + 30);
+        state.timers.push(revealId);
+      };
+
+      const resetMatch = () => {
+        sound.playClick();
+        const hadData = state.history.length > 0 || state.phase === 'result';
+        state.scores = { player: 0, ai: 0, ties: 0 };
+        state.streak = 0;
+        state.bestStreak = 0;
+        state.history = [];
+        renderScoreboard();
+        renderHistory();
+        resetArenaToReady(false);
+        showToast(hadData ? 'Score & AI memory reset' : 'Score is already 0 – 0');
+      };
+
+      const setDifficulty = (diff, fromGame) => {
+        if (!DIFF_INFO[diff] || diff === state.difficulty) return;
+        state.difficulty = diff;
+        writePref('rps_difficulty', diff);
+        sound.playClick();
+        syncDifficultyUI();
+        if (fromGame) {
+          showToast(`AI set to ${DIFF_INFO[diff].label} · ${DIFF_INFO[diff].persona}`);
+        }
+      };
+
+      const switchScreen = (target) => {
+        state.screen = target;
+        sound.playClick();
+        if (target === 'game') {
+          dom.startScreen.hidden = true;
+          dom.gameScreen.hidden = false;
+          dom.gameScreen.classList.remove('entering');
+          void dom.gameScreen.offsetWidth;
+          dom.gameScreen.classList.add('entering');
+          if (state.phase === 'ready') resetArenaToReady(false);
+          dom.choiceBtns[0].focus();
+        } else {
+          clearRoundTimers();
+          if (state.phase === 'revealing') resetArenaToReady(false);
+          dom.gameScreen.hidden = true;
+          dom.startScreen.hidden = false;
+          dom.startScreen.classList.remove('entering');
+          void dom.startScreen.offsetWidth;
+          dom.startScreen.classList.add('entering');
+          dom.startPlayBtn.focus();
+        }
+      };
+
+      /* ======================================================================
+         9. ACCESSIBLE MODAL HANDLING
+         ====================================================================== */
+      const openRulesModal = (triggerEl) => {
+        sound.playClick();
+        state.lastFocusBeforeModal = triggerEl || document.activeElement;
+        dom.rulesModal.hidden = false;
+        dom.closeRulesBtn.focus();
+      };
+
+      const closeRulesModal = () => {
+        if (dom.rulesModal.hidden) return;
+        sound.playClick();
+        dom.rulesModal.hidden = true;
+        if (state.lastFocusBeforeModal && typeof state.lastFocusBeforeModal.focus === 'function') {
+          state.lastFocusBeforeModal.focus();
+        }
+      };
+
+      /* ======================================================================
+         10. EVENT LISTENERS & KEYBOARD SHORTCUTS
+         ====================================================================== */
+      dom.startPlayBtn.addEventListener('click', () => switchScreen('game'));
+      dom.homeBtn.addEventListener('click', () => switchScreen('start'));
+      dom.resetBtn.addEventListener('click', resetMatch);
+
+      dom.diffOptions.forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const isInGame = btn.closest('#game-screen') !== null;
+          setDifficulty(btn.dataset.diff, isInGame);
+        });
+        // Arrow-key navigation inside radiogroups
+        btn.addEventListener('keydown', (e) => {
+          if (!['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(e.key)) return;
+          e.preventDefault();
+          const group = Array.from(btn.closest('[role="radiogroup"]').querySelectorAll('[role="radio"]'));
+          const idx = group.indexOf(btn);
+          const dir = (e.key === 'ArrowRight' || e.key === 'ArrowDown') ? 1 : -1;
+          const next = group[(idx + dir + group.length) % group.length];
+          next.focus();
+          next.click();
+        });
+      });
+
+      dom.choiceBtns.forEach((btn) => {
+        btn.addEventListener('click', () => playRound(btn.dataset.move));
+      });
+
+      dom.soundButtons.forEach((btn) => {
+        btn.addEventListener('click', () => {
+          state.soundEnabled = !state.soundEnabled;
+          sound.enabled = state.soundEnabled;
+          writePref('rps_sound', state.soundEnabled ? 'on' : 'off');
+          syncSoundUI();
+          if (state.soundEnabled) sound.playClick();
+          if (state.screen === 'game') {
+            showToast(state.soundEnabled ? 'Sound effects on' : 'Sound effects muted');
+          }
+        });
+      });
+
+      dom.openRulesBtns.forEach((btn) => {
+        btn.addEventListener('click', () => openRulesModal(btn));
+      });
+      dom.closeRulesBtn.addEventListener('click', closeRulesModal);
+      dom.rulesModal.addEventListener('click', (e) => {
+        if (e.target === dom.rulesModal) closeRulesModal();
+      });
+
+      // Global Keyboard Shortcuts
+      document.addEventListener('keydown', (e) => {
+        if (e.ctrlKey || e.metaKey || e.altKey) return;
+
+        if (!dom.rulesModal.hidden) {
+          if (e.key === 'Escape') {
+            e.preventDefault();
+            closeRulesModal();
+          } else if (e.key === 'Tab') {
+            // Simple focus trap inside modal (only one focusable button)
+            e.preventDefault();
+            dom.closeRulesBtn.focus();
+          }
+          return;
+        }
+
+        const key = e.key.toLowerCase();
+
+        if (key === 'm') {
+          e.preventDefault();
+          dom.soundButtons[0].click();
+          return;
+        }
+
+        if (state.screen === 'game') {
+          if (key === 'r' || key === '1') {
+            e.preventDefault();
+            playRound('rock');
+          } else if (key === 'p' || key === '2') {
+            e.preventDefault();
+            playRound('paper');
+          } else if (key === 's' || key === '3') {
+            e.preventDefault();
+            playRound('scissors');
+          } else if ((key === ' ' || key === 'enter') && state.phase === 'result') {
+            const active = document.activeElement;
+            const isChoiceOrControl = active && active.tagName === 'BUTTON' && active.id !== 'next-round-btn';
+            if (!isChoiceOrControl) {
+              e.preventDefault();
+              sound.playClick();
+              resetArenaToReady(true);
+            }
+          }
+        }
+      });
+
+      /* ======================================================================
+         11. INITIALIZE
+         ====================================================================== */
+      hydrateArt();
+      syncSoundUI();
+      syncDifficultyUI();
+      renderScoreboard();
+      renderHistory();
+      resetArenaToReady(false);
+    })();
+  </script>
+<script type="module" src="https://static.cloudflareinsights.com/beacon.min.js/vce701823e78c4301a35b7e07294d87301792088814092" integrity="sha512-UKNk8GbxkABxKcXYuLkO16EleLGUkcvJWtpSNmExE0Too3ZaFAxTscNWEc1OdAv5/BikHawapSCaiD2XCmp+Bw==" data-cf-beacon='{"version":"2024.11.0","token":"1954b47c125f43f8b4338b3c4f804e4f","spa":2}' crossorigin="anonymous"></script>
+<script>(function(){function c(){var b=a.contentDocument||(a.contentWindow&&a.contentWindow.document);if(b){var d=b.createElement('script');d.innerHTML="window.__CF$cv$params={r:'a64fdbdd59951b4e',t:'MTc5NjQ0MDIzNw=='};var l=window.parent.location,o;try{o=new URL(l.origin).origin}catch(e){try{o=new URL(new URL(l.href).origin).origin}catch(e){o=''}}var u='/cdn-cgi/challenge-platform/scripts/jsd/main.js?ray=a64fdbdd59951b4e',a=document.createElement('script');a.src=o?new URL(u,o).href:u;document.getElementsByTagName('head')[0].appendChild(a);";b.getElementsByTagName('head')[0].appendChild(d)}}if(document.body){var a=document.createElement('iframe');a.height=1;a.width=1;a.style.position='absolute';a.style.top=0;a.style.left=0;a.style.border='none';a.style.visibility='hidden';document.body.appendChild(a);if('loading'!==document.readyState)c();else if(window.addEventListener)document.addEventListener('DOMContentLoaded',c);else{var e=document.onreadystatechange||function(){};document.onreadystatechange=function(b){e(b);'loading'!==document.readyState&&(document.onreadystatechange=e,c())}}}})();</script></body>
+</html>
